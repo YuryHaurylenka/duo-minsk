@@ -82,7 +82,8 @@ DUO is built around a Python backend, a relational data model, and explicit acce
 | Schema migrations | Alembic + versioned Supabase SQL migrations |
 | Frontend | React + Vite |
 | Deployment | Vercel (API and web client) |
-| AI integrations | **Model Context Protocol (MCP), official Python SDK, typed tools** |
+| AI integrations | **Model Context Protocol (MCP), official Python SDK, tool-calling AI planner** |
+| AI orchestration | **Bounded tool loop, Pydantic structured output, catalogue grounding** |
 | HTTP client | **HTTPX (async)** |
 | Quality | Pytest, GitHub Actions, PostgreSQL isolation checks |
 
@@ -198,6 +199,7 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 
 - [Frontend guide](docs/FRONTEND.md)
 - [Security notes](docs/SECURITY.md)\n- [MCP server for AI assistants](docs/MCP_SERVER.md)
+- [AI Date Planner architecture](docs/AI_DATE_PLANNER.md)
 - [Product and market direction](docs/GO_TO_MARKET.md)
 
 ---

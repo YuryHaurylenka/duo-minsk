@@ -10,8 +10,9 @@ DUO exposes a local [Model Context Protocol](https://modelcontextprotocol.io/) s
 | `get_place_details` | Read a place's full details and photo attribution | Public catalogue |
 | `list_upcoming_events` | Discover events with dates, venues, and ticket links | Public catalogue |
 | `get_personalized_recommendations` | Rank places using saved user/couple preferences and activity | DUO access token |
+| `plan_date` | Build a catalogue-grounded itinerary through bounded LLM tool calling | LLM provider key |
 
-The server is read-only. It cannot create plans, cast Match votes, change favourites, or modify account data.
+The server is read-only. It cannot book, purchase, cast Match votes, change favourites, or modify account data. The AI planner returns a proposed itinerary; it does not persist it.
 
 ## Install and run
 
@@ -49,7 +50,7 @@ Restart the MCP host. The assistant should discover the four DUO tools automatic
 
 ## Personalized recommendations
 
-The public catalogue tools work without credentials. To enable the personalized tool, add `DUO_ACCESS_TOKEN` to the MCP server's local environment. Use a short-lived access token from your own DUO session and keep it outside source control. Do not put it in the MCP tool arguments, chat messages, or repository configuration.
+The public catalogue tools work without credentials. The AI planner additionally requires `DUO_LLM_API_KEY`; see [AI Date Planner](AI_DATE_PLANNER.md) for provider configuration and grounding guarantees. To enable the personalized tool, add `DUO_ACCESS_TOKEN` to the MCP server's local environment. Use a short-lived access token from your own DUO session and keep it outside source control. Do not put it in the MCP tool arguments, chat messages, or repository configuration.
 
 The token is sent only to the configured DUO API origin over HTTPS. The MCP server disables redirects and does not allow tool inputs to select arbitrary URLs. The recommendation endpoint applies DUO's normal authentication and database role boundaries.
 

@@ -33,7 +33,7 @@ def test_ai_date_plan_returns_structured_plan(client, monkeypatch):
         def __init__(self, api_request, **kwargs):
             self.api_request = api_request
 
-        async def plan(self, request, *, city_slug, constraints):
+        async def plan(self, request, *, city_slug, constraints, current_plan=None):
             assert request == "Романтический вечер"
             assert city_slug == "minsk"
             assert constraints["budget_limit"] == 80

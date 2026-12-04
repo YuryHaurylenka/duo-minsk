@@ -172,6 +172,7 @@ class DatePlanner:
         *,
         city_slug: str = "minsk",
         constraints: dict[str, Any] | None = None,
+        current_plan: dict[str, Any] | None = None,
     ) -> DatePlan:
         clean_request = request.strip()
         if not clean_request or len(clean_request) > 1200:
@@ -206,12 +207,41 @@ place_slug и name должны точно совпадать с результ�
 }
 Поле stops должно содержать от 0 до 5 мест; если подходящих мест нет, верни пустой массив и объясни это в summary. Дополнительные поля запрещены.
 """.strip()
+        grounding_messages: list[dict[str, Any]] = []
+        verified_current_stops: list[dict[str, Any]] = []
+        if current_plan is not None:
+            current = DatePlan.model_validate(current_plan)
+            for stop in current.stops:
+                place = await self.api_request(
+                    "GET", f"/api/places/{stop.place_slug}",
+                    params={"city": city_slug},
+                )
+                if not isinstance(place, dict) or place.get("slug") != stop.place_slug or place.get("name") != stop.name:
+                    raise ValueError("Current plan contains a place that no longer matches the DUO catalogue.")
+                verified_current_stops.append(place)
+            grounding_messages.append({
+                "role": "tool",
+                "content": json.dumps(verified_current_stops, ensure_ascii=False, default=str),
+            })
+            system_prompt += (
+                "\\nТы редактируешь уже существующий маршрут. Сохраняй все его элементы и параметры, "
+                "которые пользователь не просил менять. Если просит заменить место, найди замену через "
+                "search_places. Не добавляй неподтверждённые места. Учитывай подтверждённые данные "
+                "текущего маршрута ниже."
+            )
+
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": system_prompt},
             {
                 "role": "user",
                 "content": json.dumps(
-                    {"request": clean_request, "city_slug": city_slug, "constraints": constraints or {}},
+                    {
+                        "request": clean_request,
+                        "city_slug": city_slug,
+                        "constraints": constraints or {},
+                        "current_plan": current_plan,
+                        "verified_current_places": verified_current_stops,
+                    },
                     ensure_ascii=False,
                 ),
             },
@@ -228,7 +258,7 @@ place_slug и name должны точно совпадать с результ�
                     plan = DatePlan.model_validate_json(content)
                 except ValidationError as exc:
                     raise RuntimeError("LLM response did not match the DUO date plan schema.") from exc
-                return self._validate_grounding(plan, messages)
+                return self._validate_grounding(plan, messages + grounding_messages)
 
             messages.append(message)
             for call in tool_calls:

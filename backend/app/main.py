@@ -509,6 +509,7 @@ class AIDatePlanRequest(BaseModel):
     request: str = Field(min_length=1, max_length=1200)
     city_slug: str = Field(default="minsk", min_length=2, max_length=80)
     constraints: dict = Field(default_factory=dict)
+    current_plan: dict | None = None
 
 
 @app.post("/api/ai/date-plan")
@@ -525,6 +526,7 @@ async def create_ai_date_plan(
             payload.request,
             city_slug=payload.city_slug,
             constraints=payload.constraints,
+            current_plan=payload.current_plan,
         )
     except PlannerConfigurationError as exc:
         raise HTTPException(status_code=503, detail="AI-планировщик пока не настроен. Администратору нужно добавить ключ LLM-провайдера.") from exc

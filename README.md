@@ -172,6 +172,7 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 .
 ├── backend/
 │   ├── app/                 # API, auth, models, schemas and services
+│   ├── mcp_server.py        # MCP tools for AI assistants
 │   ├── migrations/          # Alembic migrations
 │   └── seed/                # Catalog source data
 ├── public/                  # Web application assets and entry point

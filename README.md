@@ -117,7 +117,7 @@ A few key routes:
 | PUT | `/api/activity` | Update activity |
 | GET | `/api/plans` | Saved plans |
 | POST | `/api/plans` | Create a plan |
-| POST | `/api/ai/date-plan` | Generate an AI itinerary (authenticated) |
+| POST | `/api/ai/date-plan` | Generate or conversationally revise an AI itinerary (authenticated) |
 
 Authenticated routes require a valid Supabase access token.
 
@@ -199,7 +199,8 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 ## Documentation
 
 - [Frontend guide](docs/FRONTEND.md)
-- [Security notes](docs/SECURITY.md)\n- [MCP server for AI assistants](docs/MCP_SERVER.md)
+- [Security notes](docs/SECURITY.md)
+- [MCP server for AI assistants](docs/MCP_SERVER.md)
 - [AI Date Planner architecture](docs/AI_DATE_PLANNER.md)
 - [Product and market direction](docs/GO_TO_MARKET.md)
 

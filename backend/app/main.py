@@ -519,11 +519,7 @@ async def create_ai_date_plan(
     """Generate a catalogue-grounded itinerary; authenticated to prevent anonymous LLM spend."""
     from ai_planner import DatePlanner, PlannerConfigurationError
 
-    planner = DatePlanner(
-        _ai_catalogue_request,
-        base_url=settings.ai_llm_base_url if hasattr(settings, "ai_llm_base_url") else None,
-        model=settings.ai_llm_model if hasattr(settings, "ai_llm_model") else None,
-    )
+    planner = DatePlanner(_ai_catalogue_request)
     try:
         result = await planner.plan(
             payload.request,

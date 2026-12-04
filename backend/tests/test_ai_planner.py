@@ -75,3 +75,25 @@ def test_planner_requires_provider_key():
     planner = DatePlanner(lambda *args, **kwargs: None, api_key="")
     with pytest.raises(PlannerConfigurationError, match="DUO_LLM_API_KEY"):
         asyncio.run(planner.plan("Свидание"))
+
+
+def test_planner_can_return_no_stops_when_catalogue_has_no_match():
+    planner = DatePlanner(lambda *args, **kwargs: None, api_key="test-key")
+
+    async def complete(_messages):
+        return {
+            "content": json.dumps({
+                "title": "Пока без подходящих мест",
+                "summary": "По заданным ограничениям в каталоге не нашлось подходящих вариантов.",
+                "duration_minutes": 60,
+                "budget_estimate": "Не удалось оценить",
+                "stops": [],
+                "practical_notes": ["Попробуйте расширить бюджет или изменить интересы."],
+            }, ensure_ascii=False)
+        }
+
+    planner._complete = complete
+    plan = asyncio.run(planner.plan("Тихое место без физической нагрузки"))
+
+    assert plan.stops == []
+    assert "не нашлось" in plan.summary

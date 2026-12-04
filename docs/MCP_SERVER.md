@@ -46,11 +46,11 @@ Add the following to the MCP server configuration. Replace the paths with the ab
 }
 ```
 
-Restart the MCP host. The assistant should discover the four DUO tools automatically.
+Restart the MCP host. The assistant should discover the five DUO tools automatically.
 
 ## Personalized recommendations
 
-The public catalogue tools work without credentials. The AI planner additionally requires `DUO_LLM_API_KEY`; see [AI Date Planner](AI_DATE_PLANNER.md) for provider configuration and grounding guarantees. To enable the personalized tool, add `DUO_ACCESS_TOKEN` to the MCP server's local environment. Use a short-lived access token from your own DUO session and keep it outside source control. Do not put it in the MCP tool arguments, chat messages, or repository configuration.
+The public catalogue tools work without credentials. The AI planner additionally requires `DUO_LLM_API_KEY`; see [AI Date Planner](AI_DATE_PLANNER.md) for provider configuration and grounding guarantees. The web application's AI planner uses the authenticated FastAPI endpoint and the same provider configuration. To enable the personalized tool, add `DUO_ACCESS_TOKEN` to the MCP server's local environment. Use a short-lived access token from your own DUO session and keep it outside source control. Do not put it in the MCP tool arguments, chat messages, or repository configuration.
 
 The token is sent only to the configured DUO API origin over HTTPS. The MCP server disables redirects and does not allow tool inputs to select arbitrary URLs. The recommendation endpoint applies DUO's normal authentication and database role boundaries.
 

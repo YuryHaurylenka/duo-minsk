@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 from mcp.server import MCPServer
@@ -95,7 +96,7 @@ async def get_place_details(
     if not slug.strip() or len(slug) > 180:
         raise ValueError("slug must contain 1–180 characters")
     return await _api_request(
-        "GET", f"/api/places/{slug}", params={"city": city_slug}
+        "GET", f"/api/places/{quote(slug, safe="")}", params={"city": city_slug}
     )
 
 

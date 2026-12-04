@@ -33,7 +33,7 @@ class DatePlan(BaseModel):
     summary: str = Field(min_length=1, max_length=1000)
     duration_minutes: int = Field(ge=30, le=720)
     budget_estimate: str = Field(min_length=1, max_length=160)
-    stops: list[PlannedStop] = Field(min_length=1, max_length=5)
+    stops: list[PlannedStop] = Field(default_factory=list, max_length=5)
     practical_notes: list[str] = Field(default_factory=list, max_length=8)
 
 
@@ -204,7 +204,7 @@ place_slug и name должны точно совпадать с результ�
   ],
   "practical_notes": ["Практический совет"]
 }
-Поле stops должно содержать от 1 до 5 мест; дополнительные поля запрещены.
+Поле stops должно содержать от 0 до 5 мест; если подходящих мест нет, верни пустой массив и объясни это в summary. Дополнительные поля запрещены.
 """.strip()
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": system_prompt},

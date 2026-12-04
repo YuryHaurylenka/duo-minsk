@@ -1,8 +1,19 @@
 from types import SimpleNamespace
 
 import pytest
+from uuid import uuid4
+from fastapi.testclient import TestClient
 
+from app.auth import AuthUser, require_user
 from app.main import app
+
+
+@pytest.fixture
+def client():
+    app.dependency_overrides[require_user] = lambda: AuthUser(id=uuid4(), email='planner-test@example.com')
+    with TestClient(app) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()
 
 
 def test_ai_date_plan_requires_llm_configuration(client, monkeypatch):

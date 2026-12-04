@@ -115,6 +115,7 @@ class DatePlanner:
                     "messages": messages,
                     "tools": self._tool_specs(),
                     "tool_choice": "auto",
+                    "response_format": {"type": "json_object"},
                     "temperature": 0.2,
                 },
             )
@@ -187,7 +188,7 @@ class DatePlanner:
             "Если подходящих мест нет, честно сообщи об ограничениях в summary "
             "и предложи ближайший доступный вариант из каталога. "
             "Учитывай бюджет, длительность, интересы, ограничения по нагрузке "
-            "и избегай медицинских обещаний. Верни только JSON по запрошенной схеме."
+            и избегай медицинских обещаний. Верни JSON строго такой формы: {"title":"Название","summary":"Краткое описание","duration_minutes":120,"budget_estimate":"Оценка бюджета","stops":[{"place_slug":"точный slug из каталога","name":"точное имя из каталога","reason":"Почему подходит","estimated_minutes":60,"price_note":"Информация о стоимости"}],"practical_notes":["Практический совет"]}. Поле stops должно содержать от 1 до 5 мест; дополнительные поля запрещены."
         )
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": system_prompt},

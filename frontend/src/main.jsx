@@ -251,6 +251,36 @@ useEffect(()=>{if(!session){setProfile(null);setPlans([]);return}let cancelled=f
  const notes=useMemo(()=>groupedPlaces.map(p=>({...activityForPlace(p),place_name:p.name})).filter(a=>typeof a.note==='string'&&a.note.trim()).sort((a,b)=>new Date(b.updated_at||b.visited_at||0)-new Date(a.updated_at||a.visited_at||0)),[groupedPlaces,activity]);
  const dismissRecommendation=async slug=>{if(!session){setGuestDismissed(old=>{const next=[slug,...old.filter(item=>item!==slug)].slice(0,100);try{localStorage.setItem('duoGuestDismissedRecommendations',JSON.stringify(next))}catch{}return next});notify('Учтём ваш выбор и не будем предлагать это место');return}try{await api('/recommendations/'+encodeURIComponent(slug)+'/dismiss',{method:'POST'});setRecommendations(old=>old.filter(item=>item.slug!==slug));notify('Учтём ваш выбор и не будем предлагать это место')}catch(error){notify(error.message||'Не удалось сохранить выбор')}};
  const toggleActivity=async(place,field,value)=>{const branches=place.branches||[place];const records=branches.map(b=>activity.find(a=>a.place_slug===b.slug)).filter(Boolean);const merged=records.reduce((acc,a)=>({...acc,...a,is_favorite:!!acc.is_favorite||!!a.is_favorite,visited_at:acc.visited_at||a.visited_at,rating:acc.rating||a.rating,note:acc.note||a.note}),{});const slug=place.slug;const next={...merged,place_slug:slug,place_name:place.name,is_favorite:field==='is_favorite'?value:!!merged.is_favorite,visited:field==='visited'?value:!!merged.visited_at,rating:field==='rating'?value:(merged.rating||null),note:field==='note'?value:(merged.note||'')};const primary={...next,visited_at:next.visited? (merged.visited_at||new Date().toISOString()):null};const cleared=branches.filter(b=>b.slug!==slug&&records.some(a=>a.place_slug===b.slug)).map(b=>({place_slug:b.slug,is_favorite:false,visited:false,rating:null,note:''}));const patch={place_slug:slug,[field]:value};const updates=[patch,...cleared];const previous=activity;setActivity(old=>[...old.filter(a=>!branches.some(b=>b.slug===a.place_slug)),primary]);if(session){try{await api('/activity',{method:'PUT',body:updates});if(field==='note')notify(value.trim()?'Заметка сохранена в вашем дневнике':'Заметка удалена')}catch(e){try{setActivity(await api('/activity'))}catch{setActivity(previous)}notify('Не удалось сохранить изменение: '+e.message)}}else if(field==='note'){notify(value.trim()?'Заметка сохранена в этом браузере':'Заметка удалена')}};
+ const createAiPlan=async()=>{
+  if(!session){notify('Войдите в DUO, чтобы использовать AI-планировщик');openAccount();return}
+  setAiBusy(true);setAiError('');
+  try{
+   const people=partySize==='group'?Math.max(3,Math.min(10,Number(groupSize)||4)):Number(partySize);
+   const budgetLimit=budget==='999'?null:Number(budget);
+   const moodLabels={surprise:'удиви нас, необычные впечатления',romantic:'романтический вечер',active:'активные занятия',cozy:'уютный спокойный вечер',culture:'культура, искусство и новые знания'};
+   const request=[aiPrompt.trim(),moodLabels[mood]||'интересное свидание','Дата: '+planDate+'; начало: '+planStartTime+'; длительность: '+planDuration+' часа; участников: '+people+'; бюджет: '+(budgetLimit===null?'без ограничения':budgetLimit+' BYN')+'.'].filter(Boolean).join('\n');
+   const plan=await api('/ai/date-plan',{method:'POST',body:{request,city_slug:city,constraints:{plan_date:planDate,start_time:planStartTime,duration_hours:Number(planDuration),party_size:people,budget_limit:budgetLimit,interests:preferences.interests,avoid:preferences.avoid,health_considerations:health}}});
+   const resolvedPlaces=(plan.stops||[]).map(stop=>({stop,place:groupedPlaces.find(item=>item.slug===stop.place_slug)||places.find(item=>item.slug===stop.place_slug)}));
+   const unsafeStop=resolvedPlaces.find(({place})=>place&&(place.risk==='avoid'||Number(place.level||0)>3||!healthSafe(place)||preferences.avoid.includes(categoryGroup(place.category))));
+   if(unsafeStop)throw new Error('AI предложил место, которое не подходит под выбранные ограничения. Попробуйте уточнить запрос.');
+   const startMinutes=Number(planStartTime.slice(0,2))*60+Number(planStartTime.slice(3,5));
+   let cursor=startMinutes;
+   const items=resolvedPlaces.map(({stop,place})=>{
+    const duration=Math.max(15,Math.min(240,Number(stop.estimated_minutes)||60));
+    const hh=String(Math.floor(cursor/60)%24).padStart(2,'0'),mm=String(cursor%60).padStart(2,'0');
+    cursor+=duration;
+    const rawCost=place?.cost==null?null:Number(place.cost);
+    const estimated=rawCost===null||!Number.isFinite(rawCost)?null:rawCost*(people/2);
+    return {kind:'Место',title:stop.name,latitude:place?.latitude==null?null:Number(place.latitude),longitude:place?.longitude==null?null:Number(place.longitude),description:[stop.reason,stop.price_note,cleanText(place?.description)].filter(Boolean).join(' · '),url:venueWebsiteUrl(place?.website_url),place_slug:stop.place_slug,city_slug:city,time:hh+':'+mm,duration_minutes:duration,estimated_cost:estimated===null?null:Number(estimated.toFixed(2)),cost_label:estimated===null?'цена уточняется':'≈ '+money(estimated,'BYN')};
+   });
+   if(!items.length)throw new Error('AI не вернул остановок из каталога. Попробуйте изменить запрос.');
+   const estimatedTotal=items.every(item=>item.estimated_cost!==null)?Number(items.reduce((sum,item)=>sum+item.estimated_cost,0).toFixed(2)):null;
+   if(budgetLimit!==null&&estimatedTotal!==null&&estimatedTotal>budgetLimit)throw new Error('Подобранные места превышают выбранный бюджет. Увеличьте лимит или уточните запрос.');
+   setGenerated({plan_date:planDate,party_size:people,title:plan.title,mood,budget:budgetLimit??999,start_time:planStartTime,duration_hours:Number(plan.duration_minutes||Number(planDuration)*60)/60,estimated_total:estimatedTotal,items,notes:[plan.summary,plan.budget_estimate?'Оценка AI: '+plan.budget_estimate:'',...(plan.practical_notes||[])].filter(Boolean).join(' ')});
+  }catch(error){const message=error.message||'Не удалось создать AI-план';setAiError(message);notify(message)}
+  finally{setAiBusy(false)}
+ };
+
  const createPlan=()=>{
   const moodKeywords={
    romantic:['романт','кафе','ресторан','прогул','природ','парк','набереж','вода','spa','танц','музе','вид'],

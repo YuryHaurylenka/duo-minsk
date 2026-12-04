@@ -274,6 +274,8 @@ useEffect(()=>{if(!session){setProfile(null);setPlans([]);return}let cancelled=f
     return {kind:'Место',title:stop.name,latitude:place?.latitude==null?null:Number(place.latitude),longitude:place?.longitude==null?null:Number(place.longitude),description:[stop.reason,stop.price_note,cleanText(place?.description)].filter(Boolean).join(' · '),url:venueWebsiteUrl(place?.website_url),place_slug:stop.place_slug,city_slug:city,time:hh+':'+mm,duration_minutes:duration,estimated_cost:estimated===null?null:Number(estimated.toFixed(2)),cost_label:estimated===null?'цена уточняется':'≈ '+money(estimated,'BYN')};
    });
    if(!items.length)throw new Error('AI не вернул остановок из каталога. Попробуйте изменить запрос.');
+   const plannedMinutes=items.reduce((sum,item)=>sum+item.duration_minutes,0);
+   if(plannedMinutes>Number(planDuration)*60)throw new Error('AI составил маршрут длиннее выбранного времени. Увеличьте длительность или уточните запрос.');
    const estimatedTotal=items.every(item=>item.estimated_cost!==null)?Number(items.reduce((sum,item)=>sum+item.estimated_cost,0).toFixed(2)):null;
    if(budgetLimit!==null&&estimatedTotal!==null&&estimatedTotal>budgetLimit)throw new Error('Подобранные места превышают выбранный бюджет. Увеличьте лимит или уточните запрос.');
    setGenerated({plan_date:planDate,party_size:people,title:plan.title,mood,budget:budgetLimit??999,start_time:planStartTime,duration_hours:Number(plan.duration_minutes||Number(planDuration)*60)/60,estimated_total:estimatedTotal,items,notes:[plan.summary,plan.budget_estimate?'Оценка AI: '+plan.budget_estimate:'',...(plan.practical_notes||[])].filter(Boolean).join(' ')});

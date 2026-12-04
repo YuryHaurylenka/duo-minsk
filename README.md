@@ -82,6 +82,8 @@ DUO is built around a Python backend, a relational data model, and explicit acce
 | Schema migrations | Alembic + versioned Supabase SQL migrations |
 | Frontend | React + Vite |
 | Deployment | Vercel (API and web client) |
+| AI integrations | **Model Context Protocol (MCP), official Python SDK, typed tools** |
+| HTTP client | **HTTPX (async)** |
 | Quality | Pytest, GitHub Actions, PostgreSQL isolation checks |
 
 ## Architecture at a glance
@@ -91,6 +93,7 @@ DUO is built around a Python backend, a relational data model, and explicit acce
 - **User-scoped access** — JWT identity is verified by the API; PostgreSQL Row-Level Security protects couple-related records.
 - **Explicit migrations** — application schema changes and database security changes are version-controlled.
 - **Multi-city foundation** — city-aware endpoints make it possible to add locations without mixing unverified catalog data.
+- **AI-agent integration** — a read-only MCP server exposes the live catalogue, event discovery, and optional personalized recommendations to MCP-compatible assistants.
 - **Automated checks** — backend tests run in GitHub Actions on pushes and pull requests.
 
 ## API
@@ -193,7 +196,7 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 ## Documentation
 
 - [Frontend guide](docs/FRONTEND.md)
-- [Security notes](docs/SECURITY.md)
+- [Security notes](docs/SECURITY.md)\n- [MCP server for AI assistants](docs/MCP_SERVER.md)
 - [Product and market direction](docs/GO_TO_MARKET.md)
 
 ---

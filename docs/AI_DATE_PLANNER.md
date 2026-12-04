@@ -50,3 +50,8 @@ The loop is bounded to four tool rounds. Tool arguments are validated before net
 cd backend
 PYTHONPATH=. python -m pytest -q tests/test_ai_planner.py tests/test_mcp_server.py
 ```
+
+
+## Conversational itinerary revision
+
+The authenticated web endpoint also accepts an optional `current_plan` object. When present, the planner treats the request as an edit instruction rather than a new itinerary request. Existing stops are re-fetched by slug from the DUO API before the model sees them, and their exact catalogue identity is included in grounding validation. The web UI exposes a revision prompt below an AI-generated itinerary; revisions replace the preview only after the returned stops pass catalogue, activity-safety, duration, and budget checks. The original preview remains intact if validation fails. Saving is still a separate explicit action.

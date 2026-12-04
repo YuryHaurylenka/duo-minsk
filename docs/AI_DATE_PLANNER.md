@@ -4,7 +4,7 @@ The AI planner turns a natural-language request into a structured date itinerary
 
 ## Configuration
 
-Set these variables in the local MCP server environment:
+Set these variables in the backend environment (for the web planner, configure them in Vercel Project Settings → Environment Variables; for the local MCP server, export them in the shell):
 
 | Variable | Default | Description |
 |---|---|---|
@@ -14,6 +14,12 @@ Set these variables in the local MCP server environment:
 | `DUO_API_URL` | Existing DUO API default | DUO API origin |
 
 No API key is stored in source control. The provider endpoint is configuration-only and is never accepted from an MCP tool argument. Redirects and environment proxy discovery are disabled for outbound requests.
+
+## Web application integration
+
+The React planner exposes two modes: the existing deterministic planner and the new AI planner. The AI mode sends the user's natural-language brief and selected date, time, duration, party size, budget, preferences, and activity constraints to the authenticated `POST /api/ai/date-plan` endpoint. The endpoint requires a signed-in DUO account to prevent anonymous LLM usage. Its response is converted into the existing itinerary model, displayed on the existing Leaflet route map, and can be saved using the existing plan workflow. Saving remains an explicit user action.
+
+The web endpoint uses the same provider environment variables. `DUO_API_URL` should point to the DUO API origin; the default is the production DUO URL. No provider key is committed to the repository. Until `DUO_LLM_API_KEY` is configured in the deployment environment, the UI returns a clear configuration message and the classic planner remains available.
 
 ## MCP tool
 

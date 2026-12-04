@@ -97,3 +97,79 @@ def test_planner_can_return_no_stops_when_catalogue_has_no_match():
 
     assert plan.stops == []
     assert "не нашлось" in plan.summary
+
+
+
+def test_planner_revision_verifies_existing_places_before_grounding():
+    calls = []
+
+    async def api_request(method, path, *, params=None, **kwargs):
+        calls.append((method, path, params))
+        assert method == "GET"
+        assert path == "/api/places/quiet-cafe"
+        return {"slug": "quiet-cafe", "name": "Quiet Cafe", "cost": 20}
+
+    planner = DatePlanner(api_request, api_key="test-key")
+    replies = iter([{
+        "content": json.dumps({
+            "title": "Спокойный вечер",
+            "summary": "Оставляем проверенное кафе.",
+            "duration_minutes": 90,
+            "budget_estimate": "Около 20 BYN",
+            "stops": [{
+                "place_slug": "quiet-cafe",
+                "name": "Quiet Cafe",
+                "reason": "Сохраняем исходную остановку.",
+                "estimated_minutes": 90,
+            }],
+            "practical_notes": [],
+        }, ensure_ascii=False)
+    }])
+
+    async def complete(messages):
+        user_payload = json.loads(messages[-1]["content"])
+        assert user_payload["current_plan"]["stops"][0]["place_slug"] == "quiet-cafe"
+        assert user_payload["verified_current_places"][0]["slug"] == "quiet-cafe"
+        return next(replies)
+
+    planner._complete = complete
+    plan = asyncio.run(planner.plan(
+        "Оставь маршрут как есть",
+        current_plan={
+            "title": "Тихий вечер",
+            "summary": "Исходный маршрут",
+            "duration_minutes": 90,
+            "budget_estimate": "20 BYN",
+            "stops": [{
+                "place_slug": "quiet-cafe",
+                "name": "Quiet Cafe",
+                "reason": "Кофе",
+                "estimated_minutes": 90,
+            }],
+            "practical_notes": [],
+        },
+    ))
+
+    assert plan.stops[0].place_slug == "quiet-cafe"
+    assert calls == [("GET", "/api/places/quiet-cafe", {"city": "minsk"})]
+
+
+def test_planner_revision_rejects_invalid_current_place_slug():
+    planner = DatePlanner(lambda *args, **kwargs: None, api_key="test-key")
+    with pytest.raises(ValueError, match="invalid place slug"):
+        asyncio.run(planner.plan(
+            "Измени маршрут",
+            current_plan={
+                "title": "Plan",
+                "summary": "Summary",
+                "duration_minutes": 60,
+                "budget_estimate": "Unknown",
+                "stops": [{
+                    "place_slug": "../secret",
+                    "name": "Fake",
+                    "reason": "Fake",
+                    "estimated_minutes": 60,
+                }],
+                "practical_notes": [],
+            },
+        ))

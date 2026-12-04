@@ -212,6 +212,8 @@ place_slug и name должны точно совпадать с результ�
         if current_plan is not None:
             current = DatePlan.model_validate(current_plan)
             for stop in current.stops:
+                if not stop.place_slug.replace("-", "").isalnum() or stop.place_slug.lower() != stop.place_slug:
+                    raise ValueError("Current plan contains an invalid place slug.")
                 place = await self.api_request(
                     "GET", f"/api/places/{stop.place_slug}",
                     params={"city": city_slug},
@@ -224,7 +226,7 @@ place_slug и name должны точно совпадать с результ�
                 "content": json.dumps(verified_current_stops, ensure_ascii=False, default=str),
             })
             system_prompt += (
-                "\\nТы редактируешь уже существующий маршрут. Сохраняй все его элементы и параметры, "
+                "\nТы редактируешь уже существующий маршрут. Сохраняй все его элементы и параметры, "
                 "которые пользователь не просил менять. Если просит заменить место, найди замену через "
                 "search_places. Не добавляй неподтверждённые места. Учитывай подтверждённые данные "
                 "текущего маршрута ниже."

@@ -296,7 +296,7 @@ useEffect(()=>{if(!session){setProfile(null);setPlans([]);return}let cancelled=f
    const budgetLimit=generated.budget===999?null:Number(generated.budget);
    const currentPlan={
     title:generated.title,
-    summary:generated.notes||'Текущий маршрут DUO',
+    summary:(generated.notes||'Текущий маршрут DUO').slice(0,1000),
     duration_minutes:Math.max(30,Math.min(720,Math.round(Number(generated.duration_hours||3)*60))),
     budget_estimate:generated.estimated_total==null?'Неизвестно':money(generated.estimated_total,'BYN'),
     stops:generated.items.filter(item=>item.place_slug).map(item=>({

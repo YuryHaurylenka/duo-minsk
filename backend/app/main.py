@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 from decimal import Decimal
 from uuid import UUID, uuid4
 from fastapi import FastAPI, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, func, or_, text, delete
 from sqlalchemy.dialects.postgresql import insert
@@ -502,7 +503,60 @@ def sync_activity(items: list[ActivitySyncItem], user: AuthUser = Depends(requir
     return None
 
 
-@app.get("/api/plans", response_model=list[PlanOut])
+
+
+class AIDatePlanRequest(BaseModel):
+    request: str = Field(min_length=1, max_length=1200)
+    city_slug: str = Field(default="minsk", min_length=2, max_length=80)
+    constraints: dict = Field(default_factory=dict)
+
+
+@app.post("/api/ai/date-plan")
+async def create_ai_date_plan(
+    payload: AIDatePlanRequest,
+    user: AuthUser = Depends(require_user),
+):
+    """Generate a catalogue-grounded itinerary; authenticated to prevent anonymous LLM spend."""
+    from ai_planner import DatePlanner, PlannerConfigurationError
+
+    planner = DatePlanner(
+        _ai_catalogue_request,
+        base_url=settings.ai_llm_base_url if hasattr(settings, "ai_llm_base_url") else None,
+        model=settings.ai_llm_model if hasattr(settings, "ai_llm_model") else None,
+    )
+    try:
+        result = await planner.plan(
+            payload.request,
+            city_slug=payload.city_slug,
+            constraints=payload.constraints,
+        )
+    except PlannerConfigurationError as exc:
+        raise HTTPException(status_code=503, detail="AI-планировщик пока не настроен. Администратору нужно добавить ключ LLM-провайдера.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        # Provider details and credentials must never be exposed to the browser.
+        raise HTTPException(status_code=502, detail="Не удалось получить AI-план. Попробуйте ещё раз позже.") from exc
+    return result.model_dump(mode="json")
+
+
+async def _ai_catalogue_request(method: str, path: str, *, params=None, payload=None):
+    """Read public catalogue data from the configured DUO API origin."""
+    import httpx
+    import os
+
+    base_url = os.getenv("DUO_API_URL", "https://minsk-date-ideas.vercel.app").rstrip("/")
+    async with httpx.AsyncClient(
+        base_url=base_url,
+        timeout=12.0,
+        follow_redirects=False,
+        trust_env=False,
+    ) as client:
+        response = await client.request(method, path, params=params, json=payload)
+        response.raise_for_status()
+        return response.json()
+
+\n@app.get("/api/plans", response_model=list[PlanOut])
 def list_plans(user: AuthUser = Depends(require_user), db: Session = Depends(get_db)):
     couple = get_couple(db, user)
     return db.scalars(select(DuoDatePlan).where(DuoDatePlan.couple_id == couple.id).order_by((DuoDatePlan.plan_date < date.today()).asc(), DuoDatePlan.plan_date.asc(), DuoDatePlan.created_at.desc()).limit(50)).all()

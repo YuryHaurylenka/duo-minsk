@@ -94,7 +94,7 @@ DUO is built around a Python backend, a relational data model, and explicit acce
 - **User-scoped access** — JWT identity is verified by the API; PostgreSQL Row-Level Security protects couple-related records.
 - **Explicit migrations** — application schema changes and database security changes are version-controlled.
 - **Multi-city foundation** — city-aware endpoints make it possible to add locations without mixing unverified catalog data.
-- **AI-agent integration** — a read-only MCP server exposes the live catalogue, event discovery, and optional personalized recommendations to MCP-compatible assistants.
+- **AI-agent integration** — a read-only MCP server exposes the live catalogue, event discovery, and optional personalized recommendations to MCP-compatible assistants; the web planner also supports a bounded LLM tool-calling workflow.
 - **Automated checks** — backend tests run in GitHub Actions on pushes and pull requests.
 
 ## API
@@ -117,6 +117,7 @@ A few key routes:
 | PUT | `/api/activity` | Update activity |
 | GET | `/api/plans` | Saved plans |
 | POST | `/api/plans` | Create a plan |
+| POST | `/api/ai/date-plan` | Generate an AI itinerary (authenticated) |
 
 Authenticated routes require a valid Supabase access token.
 

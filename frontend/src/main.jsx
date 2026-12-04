@@ -261,6 +261,9 @@ useEffect(()=>{if(!session){setProfile(null);setPlans([]);return}let cancelled=f
    const request=[aiPrompt.trim(),moodLabels[mood]||'интересное свидание','Дата: '+planDate+'; начало: '+planStartTime+'; длительность: '+planDuration+' часа; участников: '+people+'; бюджет: '+(budgetLimit===null?'без ограничения':budgetLimit+' BYN')+'.'].filter(Boolean).join('\n');
    const plan=await api('/ai/date-plan',{method:'POST',body:{request,city_slug:city,constraints:{plan_date:planDate,start_time:planStartTime,duration_hours:Number(planDuration),party_size:people,budget_limit:budgetLimit,interests:preferences.interests,avoid:preferences.avoid,health_considerations:health}}});
    const resolvedPlaces=(plan.stops||[]).map(stop=>({stop,place:groupedPlaces.find(item=>item.slug===stop.place_slug)||places.find(item=>item.slug===stop.place_slug)}));
+   if(!resolvedPlaces.length)throw new Error('В каталоге не нашлось подходящих мест. Попробуйте изменить запрос, бюджет или ограничения.');
+   const missingPlace=resolvedPlaces.find(({place})=>!place);
+   if(missingPlace)throw new Error('Одно из мест AI-плана отсутствует в загруженном каталоге. Обновите каталог и попробуйте ещё раз.');
    const unsafeStop=resolvedPlaces.find(({place})=>place&&(place.risk==='avoid'||Number(place.level||0)>3||!healthSafe(place)||preferences.avoid.includes(categoryGroup(place.category))));
    if(unsafeStop)throw new Error('AI предложил место, которое не подходит под выбранные ограничения. Попробуйте уточнить запрос.');
    const startMinutes=Number(planStartTime.slice(0,2))*60+Number(planStartTime.slice(3,5));

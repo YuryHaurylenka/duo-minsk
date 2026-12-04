@@ -96,7 +96,7 @@ async def get_place_details(
     if not slug.strip() or len(slug) > 180:
         raise ValueError("slug must contain 1–180 characters")
     return await _api_request(
-        "GET", f"/api/places/{quote(slug, safe="")}", params={"city": city_slug}
+        "GET", f"/api/places/{quote(slug, safe='')}", params={"city": city_slug}
     )
 
 

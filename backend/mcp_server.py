@@ -145,5 +145,28 @@ async def get_personalized_recommendations(
     )
 
 
+
+@server.tool()
+async def plan_date(
+    request: str,
+    city_slug: str = "minsk",
+    constraints: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Create a catalogue-grounded date itinerary using an LLM and DUO tools.
+
+    Requires DUO_LLM_API_KEY. Optional constraints may include budget,
+    duration, interests, accessibility needs, and things to avoid.
+    """
+    from ai_planner import DatePlanner
+
+    planner = DatePlanner(_api_request)
+    plan = await planner.plan(
+        request,
+        city_slug=city_slug,
+        constraints=constraints,
+    )
+    return plan.model_dump(mode="json")
+
+
 if __name__ == "__main__":
     server.run(transport="stdio")

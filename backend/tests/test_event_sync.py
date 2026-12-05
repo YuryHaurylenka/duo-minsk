@@ -166,3 +166,42 @@ def test_parse_source_uses_minsk_timezone_for_naive_screening_times(monkeypatch)
     assert len(parsed) == 1
     assert parsed[0]["starts_at"].isoformat() == "2026-12-10T19:30:00+03:00"
     assert parsed[0]["ends_at"].isoformat() == "2026-12-10T21:00:00+03:00"
+
+
+def test_parse_source_finds_screening_event_inside_json_ld_graph(monkeypatch):
+    event = {
+        "@type": ["Event", "ScreeningEvent"],
+        "name": "Graph screening",
+        "startDate": "2026-12-10T19:00:00+03:00",
+        "screeningOf": {"@type": "Movie", "name": "Graph screening"},
+        "location": {"@type": "MovieTheater", "name": "mooon Palazzo"},
+    }
+    payload = {"@context": "https://schema.org", "@graph": [{"@type": "WebPage"}, event]}
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(payload)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+
+    parsed = event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino")
+
+    assert len(parsed) == 1
+    assert parsed[0]["title"] == "Graph screening"
+    assert parsed[0]["venue"] == "mooon Palazzo"
+    assert parsed[0]["category"] == "Кино"
+
+
+def test_parse_source_skips_screenings_with_invalid_start_dates(monkeypatch):
+    event = {
+        "@type": "ScreeningEvent",
+        "name": "Broken date screening",
+        "startDate": "tomorrow at seven",
+        "screeningOf": {"@type": "Movie", "name": "Broken date screening"},
+    }
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(event)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+
+    assert event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino") == []

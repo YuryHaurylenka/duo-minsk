@@ -10,10 +10,10 @@ def test_minsk_cinema_catalog_has_multiple_real_venues_without_fake_metadata():
     places = json.loads(SEED_PATH.read_text(encoding="utf-8"))
     cinemas = [place for place in places if place.get("cat") == "Кинотеатры"]
 
-    assert len(cinemas) == 21
+    assert len(cinemas) == 25
     assert len({place["slug"] for place in cinemas}) == len(cinemas)
-    assert all(place.get("source") == "KinoBest" for place in cinemas)
-    assert all(place.get("src") == CINEMA_SOURCE for place in cinemas)
+    assert all(place.get("source") in {"KinoBest", "Hubl"} for place in cinemas)
+    assert all(place.get("src") == (CINEMA_SOURCE if place.get("source") == "KinoBest" else "https://hubl.by/minsk/mesta/tip/kinoteatry") for place in cinemas)
     assert all(place.get("rating") == "—" and place.get("reviews") == "—" for place in cinemas)
     assert all(place.get("latitude") is None and place.get("longitude") is None for place in cinemas)
     assert all(place.get("location_verified") is False for place in cinemas)
@@ -28,3 +28,21 @@ def test_multi_location_cinema_chains_are_represented_as_separate_branches():
 
     assert len(by_name["mooon"]) == 3
     assert len(by_name["АртКинотеатр"]) == 2
+
+
+def test_new_hubl_venues_are_present_with_unverified_coordinates():
+    places = json.loads(SEED_PATH.read_text(encoding="utf-8"))
+    by_slug = {place["slug"]: place for place in places}
+    expected = {
+        "sinemarium-immersive-cinema",
+        "skyline-cinema-galileo",
+        "prizma-cinema-minsk",
+        "3d-cinema-korona-city",
+    }
+    assert expected <= by_slug.keys()
+    for slug in expected:
+        place = by_slug[slug]
+        assert place["source"] == "Hubl"
+        assert place["latitude"] is None
+        assert place["longitude"] is None
+        assert place["location_verified"] is False

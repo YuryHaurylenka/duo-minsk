@@ -295,3 +295,13 @@
 - [x] startDate/endDate проходят единый parser; невалидные даты отбрасываются.
 - [x] Добавлены backend regression tests для naive Minsk time, UTC offset, invalid values и полного ScreeningEvent.
 - [!] Это исправляет нормализацию времени, но не доказывает live Hubl JSON-LD ingestion: фактическая разметка Hubl всё ещё должна быть проверена на backend Preview.
+
+
+## Киноафиша: формы JSON-LD и регрессии парсера (6 декабря 2026)
+
+- [x] Добавлен тест на `@graph`, внутри которого находится `ScreeningEvent`.
+- [x] Добавлен тест на `@type` в виде массива (`Event` + `ScreeningEvent`).
+- [x] Добавлен тест, подтверждающий отбрасывание сеанса с невалидным `startDate`.
+- [!] Это unit-проверки совместимости с формами Schema.org; они не подтверждают, что Hubl реально отдаёт такие структуры в HTML.
+- [ ] Получить CI для ветки/PR и проверить backend, frontend и browser smoke.
+- [ ] Сверить реальные HTML/JSON-LD Hubl с тестовыми структурами; до этого live ingestion остаётся неподтверждённым.

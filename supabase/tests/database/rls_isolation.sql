@@ -123,6 +123,12 @@ VALUES
   (current_setting('duo.test.couple_a')::uuid, current_setting('duo.test.place_slug'), current_setting('duo.test.place_name'), current_setting('duo.test.user_a')::uuid),
   (current_setting('duo.test.couple_b')::uuid, current_setting('duo.test.place_slug'), current_setting('duo.test.place_name'), current_setting('duo.test.user_b')::uuid);
 
+-- Personal activity must be isolated by auth.uid(), independently of couple membership.
+INSERT INTO public.personal_place_activity (user_id, place_slug, place_name, is_favorite, note)
+VALUES
+  (current_setting('duo.test.user_a')::uuid, current_setting('duo.test.place_slug'), current_setting('duo.test.place_name'), true, 'private note A'),
+  (current_setting('duo.test.user_b')::uuid, current_setting('duo.test.place_slug'), current_setting('duo.test.place_name'), false, 'private note B');
+
 SELECT set_config('duo.test.match_session_a', gen_random_uuid()::text, true);
 SELECT set_config('duo.test.match_session_b', gen_random_uuid()::text, true);
 
@@ -184,6 +190,13 @@ BEGIN
   SELECT count(*) INTO visible_count FROM public.place_activity;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'User A can see % activity rows; expected 1', visible_count; END IF;
 
+  SELECT count(*) INTO visible_count FROM public.personal_place_activity;
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'User A can see % personal activity rows; expected 1', visible_count; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.personal_place_activity
+    WHERE user_id = current_setting('duo.test.user_a')::uuid AND note = 'private note A'
+  ) THEN RAISE EXCEPTION 'User A cannot read their own personal activity'; END IF;
+
   UPDATE public.duo_date_plans SET title = 'CROSS-COUPLE HACK'
     WHERE couple_id = current_setting('duo.test.couple_b')::uuid;
   GET DIAGNOSTICS affected = ROW_COUNT;
@@ -200,6 +213,11 @@ BEGIN
   DELETE FROM public.place_activity WHERE couple_id = current_setting('duo.test.couple_b')::uuid;
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 0 THEN RAISE EXCEPTION 'User A deleted % activity rows belonging to User B', affected; END IF;
+
+  UPDATE public.personal_place_activity SET note = 'CROSS-USER HACK'
+    WHERE user_id = current_setting('duo.test.user_b')::uuid;
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 0 THEN RAISE EXCEPTION 'User A modified % personal activity rows belonging to User B', affected; END IF;
 
   BEGIN
     INSERT INTO public.duo_date_plans (couple_id, created_by, plan_date, title)
@@ -311,6 +329,12 @@ BEGIN
   IF visible_count <> 1 THEN RAISE EXCEPTION 'User B can see % couples; expected 1', visible_count; END IF;
   SELECT count(*) INTO visible_count FROM public.duo_date_plans;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'User B can see % plans; expected 1', visible_count; END IF;
+
+  SELECT count(*) INTO visible_count FROM public.personal_place_activity;
+  IF visible_count <> 1 THEN RAISE EXCEPTION 'User B can see % personal activity rows; expected 1', visible_count; END IF;
+  IF EXISTS (SELECT 1 FROM public.personal_place_activity WHERE note = 'CROSS-USER HACK') THEN
+    RAISE EXCEPTION 'Cross-user update changed User B personal activity';
+  END IF;
   IF EXISTS (SELECT 1 FROM public.duo_date_plans WHERE title = 'CROSS-COUPLE HACK') THEN
     RAISE EXCEPTION 'Cross-couple update changed User B data';
   END IF;

@@ -66,6 +66,8 @@ def test_couple_member_can_leave_without_removing_partner_in_live_suite():
     assert "user_id = current_setting('duo.test.user_a')::uuid" in scenario
     assert "IF affected <> 1 THEN" in scenario
     assert "user_id = current_setting('duo.test.user_f')::uuid" in scenario
+    assert "-- Verify partner retention as the privileged test role" in scenario
+    assert "RESET ROLE;\nDO $test$" in scenario
     assert "Partner membership was removed when the other member left" in scenario
 
 

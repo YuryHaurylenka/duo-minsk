@@ -103,24 +103,28 @@ Deno.test("fetchHublCinemaDetails paginates Livewire and loads every detail page
     JSON.stringify({ data: { perPage, total: 2 } });
   const initialSnapshot = snapshot(1).replaceAll('"', "&quot;");
   const requests: string[] = [];
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     requests.push(url);
     if (url === "https://hubl.by/minsk/kino") {
-      return new Response(
-        `<div wire:id="component" wire:snapshot="${initialSnapshot}"></div>
+      return Promise.resolve(
+        new Response(
+          `<div wire:id="component" wire:snapshot="${initialSnapshot}"></div>
         <script data-csrf="csrf-token" data-update-uri="https://hubl.by/livewire/update"></script>
         <a href="/minsk/kino/movie-one">One</a>`,
-        { status: 200 },
+          { status: 200 },
+        ),
       );
     }
     if (url === "https://hubl.by/livewire/update") {
       const body = JSON.parse(String(init?.body));
       const params = body.components[0].calls[0].params;
       if (params[0] !== 0 || params[1] !== 1) {
-        return new Response("Unexpected pagination params", { status: 400 });
+        return Promise.resolve(
+          new Response("Unexpected pagination params", { status: 400 }),
+        );
       }
-      return Response.json({
+      return Promise.resolve(Response.json({
         components: [{
           snapshot: snapshot(2),
           effects: {
@@ -129,12 +133,14 @@ Deno.test("fetchHublCinemaDetails paginates Livewire and loads every detail page
             ],
           },
         }],
-      });
+      }));
     }
     if (url.startsWith("https://hubl.by/minsk/kino/movie-")) {
-      return new Response("<html><body>detail</body></html>", { status: 200 });
+      return Promise.resolve(
+        new Response("<html><body>detail</body></html>", { status: 200 }),
+      );
     }
-    return new Response("Not found", { status: 404 });
+    return Promise.resolve(new Response("Not found", { status: 404 }));
   }) as typeof fetch;
 
   try {
@@ -157,17 +163,19 @@ Deno.test("fetchHublCinemaDetails reports failed detail pages as partial", async
   const originalFetch = globalThis.fetch;
   const snapshot = JSON.stringify({ data: { perPage: 1, total: 1 } })
     .replaceAll('"', "&quot;");
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  globalThis.fetch = ((input: RequestInfo | URL) => {
     const url = String(input);
     if (url === "https://hubl.by/minsk/kino") {
-      return new Response(
-        `<div wire:id="component" wire:snapshot="${snapshot}"></div>
+      return Promise.resolve(
+        new Response(
+          `<div wire:id="component" wire:snapshot="${snapshot}"></div>
         <script data-csrf="csrf-token" data-update-uri="https://hubl.by/livewire/update"></script>
         <a href="/minsk/kino/movie-one">One</a>`,
-        { status: 200 },
+          { status: 200 },
+        ),
       );
     }
-    return new Response("Unavailable", { status: 503 });
+    return Promise.resolve(new Response("Unavailable", { status: 503 }));
   }) as typeof fetch;
 
   try {

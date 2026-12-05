@@ -152,7 +152,18 @@ export async function fetchHublCinemaDetails(sourceUrl: string) {
     Math.max(1, Math.min(maximum, deadline - Date.now()));
   const userAgent =
     "Mozilla/5.0 (compatible; DUO-Minsk-Events/1.0; +https://minsk-date-ideas.vercel.app)";
+  const catalogUrl = new URL(sourceUrl);
+  if (
+    catalogUrl.protocol !== "https:" ||
+    catalogUrl.hostname !== "hubl.by" ||
+    catalogUrl.pathname.replace(/\/+$/, "") !== "/minsk/kino"
+  ) {
+    throw new Error(
+      "Hubl cinema catalog URL must be the Minsk cinema page on HTTPS hubl.by.",
+    );
+  }
   const pageResponse = await fetch(sourceUrl, {
+    redirect: "error",
     headers: {
       "User-Agent": userAgent,
       Accept: "text/html,application/xhtml+xml",
@@ -175,10 +186,6 @@ export async function fetchHublCinemaDetails(sourceUrl: string) {
 
   let snapshot = decodeHtmlAttribute(snapshotMatch[1]);
   const csrf = decodeHtmlAttribute(csrfMatch[1]);
-  const catalogUrl = new URL(sourceUrl);
-  if (catalogUrl.protocol !== "https:" || catalogUrl.hostname !== "hubl.by") {
-    throw new Error("Hubl cinema catalog URL must use HTTPS on hubl.by.");
-  }
   const updateUrlObject = new URL(
     decodeHtmlAttribute(updateUriMatch[1]),
     sourceUrl,
@@ -302,6 +309,7 @@ export async function fetchHublCinemaDetails(sourceUrl: string) {
         const url = urls[index];
         try {
           const response = await fetch(url, {
+            redirect: "error",
             headers: {
               "User-Agent": userAgent,
               Accept: "text/html,application/xhtml+xml",

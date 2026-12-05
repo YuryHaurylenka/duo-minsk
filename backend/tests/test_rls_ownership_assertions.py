@@ -65,3 +65,22 @@ def test_second_couple_member_can_edit_plan_without_reassigning_creator():
     assert "created_by = current_setting('duo.test.user_a')::uuid" in scenario
     assert "updated_by = current_setting('duo.test.user_f')::uuid" in scenario
     assert "Second-member edit changed creator metadata" in scenario
+
+
+def test_couple_member_cannot_remove_their_partner():
+    sql = RLS_SQL.read_text()
+    scenario = sql.split(
+        "-- A member may leave their own couple, but must never remove their partner.",
+        1,
+    )[1]
+    scenario = scenario.split(
+        "  SELECT count(*) INTO visible_count FROM public.duo_date_plans;",
+        1,
+    )[0]
+
+    assert "DELETE FROM public.couple_members" in scenario
+    assert "user_id = current_setting('duo.test.user_f')::uuid" in scenario
+    assert "IF affected <> 0 THEN" in scenario
+    assert "User A removed the other member from Couple A" in scenario
+    assert "Partner membership disappeared after unauthorized DELETE attempt" in scenario
+    assert "EXCEPTION WHEN insufficient_privilege THEN NULL;" in scenario

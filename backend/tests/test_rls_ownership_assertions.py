@@ -45,3 +45,23 @@ def test_date_plan_creator_cannot_be_reassigned():
     assert "IF NOT EXISTS (" in attack
     assert "created_by = current_setting('duo.test.user_a')::uuid" in attack
     assert "Date plan creator cannot be changed" in migration
+
+
+def test_second_couple_member_can_edit_plan_without_reassigning_creator():
+    sql = RLS_SQL.read_text()
+    scenario = sql.split(
+        "-- The second member of Couple A can edit the shared plan",
+        1,
+    )[1]
+    scenario = scenario.split(
+        "-- A user who already belongs to a couple cannot join another one.",
+        1,
+    )[0]
+
+    assert "request.jwt.claim.sub', current_setting('duo.test.user_f')" in scenario
+    assert "SET title = 'Edited by second member'" in scenario
+    assert "updated_by = current_setting('duo.test.user_f')::uuid" in scenario
+    assert "IF affected <> 1 THEN" in scenario
+    assert "created_by = current_setting('duo.test.user_a')::uuid" in scenario
+    assert "updated_by = current_setting('duo.test.user_f')::uuid" in scenario
+    assert "Second-member edit changed creator metadata" in scenario

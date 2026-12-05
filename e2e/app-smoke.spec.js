@@ -586,7 +586,7 @@ test('email signup redirects confirmation back to the current deployment origin'
   });
 
   await page.goto('/');
-  await page.locator('.user-mini').click();
+  await page.locator('.avatar-button').click();
   await page.getByRole('button', { name: 'Регистрация' }).click();
   await page.getByPlaceholder('you@example.com').fill('new-user@example.test');
   await page.getByPlaceholder('Не менее 8 символов').fill('valid-password-123');

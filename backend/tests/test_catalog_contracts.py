@@ -121,5 +121,5 @@ def test_events_contract_returns_source_and_verification_metadata():
     query = db.scalars.call_args.args[0]
     compiled = query.compile()
     bounds = [value for value in compiled.params.values() if isinstance(value, datetime)]
-    assert any(value.isoformat() == "2026-12-09T21:00:00+00:00" for value in bounds)
-    assert any(value.isoformat() == "2026-12-10T21:00:00+00:00" for value in bounds)
+    assert any(value.astimezone(timezone.utc).isoformat() == "2026-12-09T21:00:00+00:00" for value in bounds)
+    assert any(value.astimezone(timezone.utc).isoformat() == "2026-12-10T21:00:00+00:00" for value in bounds)

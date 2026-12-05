@@ -210,6 +210,24 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
+  -- The original creator is audit metadata and must not be reassigned by an editor.
+  BEGIN
+    UPDATE public.duo_date_plans
+      SET created_by = current_setting('duo.test.user_b')::uuid,
+          updated_by = current_setting('duo.test.user_a')::uuid
+      WHERE couple_id = current_setting('duo.test.couple_a')::uuid;
+    RAISE EXCEPTION 'User A reassigned the original date plan creator';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.duo_date_plans
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND created_by = current_setting('duo.test.user_a')::uuid
+      AND title = 'Fixture A'
+  ) THEN
+    RAISE EXCEPTION 'Date plan creator metadata changed unexpectedly';
+  END IF;
+
   DELETE FROM public.place_activity WHERE couple_id = current_setting('duo.test.couple_b')::uuid;
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 0 THEN RAISE EXCEPTION 'User A deleted % activity rows belonging to User B', affected; END IF;

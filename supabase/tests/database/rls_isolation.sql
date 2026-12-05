@@ -220,6 +220,29 @@ BEGIN
   IF affected <> 0 THEN RAISE EXCEPTION 'User A modified % personal activity rows belonging to User B', affected; END IF;
 
   BEGIN
+    UPDATE public.personal_place_activity
+      SET user_id = current_setting('duo.test.user_b')::uuid
+      WHERE user_id = current_setting('duo.test.user_a')::uuid;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 1 THEN
+      RAISE EXCEPTION 'User A could not exercise the personal activity ownership-change test';
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    UPDATE public.place_activity
+      SET couple_id = current_setting('duo.test.couple_b')::uuid
+      WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+        AND updated_by = current_setting('duo.test.user_a')::uuid;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 1 THEN
+      RAISE EXCEPTION 'User A could not exercise the couple activity ownership-change test';
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
     INSERT INTO public.duo_date_plans (couple_id, created_by, plan_date, title)
     VALUES (current_setting('duo.test.couple_b')::uuid, current_setting('duo.test.user_a')::uuid, current_date, 'Cross-couple insert');
     RAISE EXCEPTION 'User A inserted a plan into User B couple';

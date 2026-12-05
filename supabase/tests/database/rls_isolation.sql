@@ -559,6 +559,13 @@ BEGIN
   IF affected <> 1 THEN
     RAISE EXCEPTION 'A member could not leave their own couple';
   END IF;
+END $test$;
+
+-- Verify partner retention as the privileged test role: the leaver no longer
+-- has SELECT visibility into the couple after deleting their own membership.
+RESET ROLE;
+DO $test$
+BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM public.couple_members
     WHERE couple_id = current_setting('duo.test.couple_a')::uuid
@@ -568,7 +575,6 @@ BEGIN
   END IF;
 END $test$;
 
-RESET ROLE;
 SET LOCAL ROLE anon;
 DO $$
 DECLARE city_count integer;

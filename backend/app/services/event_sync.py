@@ -11,6 +11,7 @@ from app.models.entities import DuoEvent
 
 SOURCES = {
     "hubl-minsk": ("Hubl Minsk", "https://hubl.by/minsk/afisha", "minsk"),
+    "hubl-cinema": ("Hubl — киноафиша Минска", "https://hubl.by/minsk/kino", "minsk"),
     "bezkassira-concerts": ("BezKassira — концерты", "https://bezkassira.by/events/concert-minsk/", "minsk"),
     "bezkassira-culture": ("BezKassira — культура", "https://bezkassira.by/events/culture-minsk/", "minsk"),
 }
@@ -19,7 +20,7 @@ SOURCES = {
 def _walk_events(node):
     if isinstance(node, dict):
         typ = node.get("@type")
-        if typ == "Event" or isinstance(typ, list) and "Event" in typ:
+        if typ in {"Event", "ScreeningEvent"} or isinstance(typ, list) and any(item in {"Event", "ScreeningEvent"} for item in typ):
             yield node
         for value in node.values():
             yield from _walk_events(value)
@@ -107,11 +108,16 @@ def _parse_source(key, url, city_slug="minsk"):
                 or (offers.get("url") if isinstance(offers, dict) else "")
                 or "#"+re.sub(r"[^a-z0-9]+", "-", title.lower())+"-"+str(start),
             )
+            venue = _text(location.get("name"))
+            event_type = _text(event.get("eventType"))
+            is_movie = bool(event.get("screeningOf") or event.get("workPresented")) or bool(
+                re.search(r"кино|фильм|cinema", " ".join((event_type, title, venue)), re.IGNORECASE)
+            )
             items.append({
                 "city_slug": city_slug,
                 "source_key": key, "source_url": event_url, "title": title[:500],
                 "description": BeautifulSoup(str(event.get("description") or ""), "html.parser").get_text(" ", strip=True)[:4000],
-                "category": _text(event.get("eventType")) or "Событие", "venue": _text(location.get("name")),
+                "category": "Кино" if is_movie else (event_type or "Событие"), "venue": venue,
                 "address": str(address)[:500], "starts_at": start, "ends_at": event.get("endDate"),
                 "price_min": price, "price_max": price, "currency": "BYN",
                 "image_url": _image_url(event.get("image"), event_url),

@@ -672,3 +672,31 @@ test('guest activity journal keeps favourites, visits, ratings and notes after r
   expect(restored?.rating).toBe(5);
   expect(restored?.note).toBe('Отличный вид на город, стоит вернуться вечером.');
 });
+
+
+test('guest planner edits a saved plan and restores the updated version after reload', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.goto('/planner');
+  await page.getByRole('button', { name: /Создать план/ }).click();
+  await expect(page.getByRole('heading', { name: 'План-сюрприз' })).toBeVisible();
+  await page.getByRole('button', { name: /Сохранить план/ }).click();
+
+  const savedPlan = page.locator('.saved-plan').filter({ hasText: 'План-сюрприз' }).first();
+  await expect(savedPlan).toBeVisible();
+  await savedPlan.getByRole('button', { name: 'Редактировать план План-сюрприз' }).click();
+
+  const editor = page.locator('.plan-editor');
+  await expect(editor.getByRole('heading', { name: 'Настройте ваш план' })).toBeVisible();
+  await editor.locator('.plan-editor-fields label').first().locator('input').fill('Вечер в Минске — обновлённый');
+  await editor.getByRole('button', { name: 'Сохранить изменения' }).click();
+
+  await expect(page.locator('.saved-plan').filter({ hasText: 'Вечер в Минске — обновлённый' })).toBeVisible();
+  await page.reload();
+
+  const restored = page.locator('.saved-plan').filter({ hasText: 'Вечер в Минске — обновлённый' }).first();
+  await expect(restored).toBeVisible();
+  const storedPlans = await page.evaluate(() => JSON.parse(localStorage.getItem('duoGuestPlans') || '[]'));
+  expect(storedPlans).toHaveLength(1);
+  expect(storedPlans[0].title).toBe('Вечер в Минске — обновлённый');
+  expect(storedPlans[0].items.length).toBeGreaterThan(0);
+});

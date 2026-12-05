@@ -274,7 +274,7 @@ RESET ROLE;
 SET LOCAL ROLE duo_match_backend;
 SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_f'), true);
 SELECT set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_f'), 'role', 'authenticated')::text, true);
-DO $
+DO $test$
 DECLARE affected integer; mutual_count integer; own_vote boolean;
 BEGIN
   SELECT count(*) INTO mutual_count
@@ -316,7 +316,7 @@ BEGIN
   IF own_vote IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'Second member cannot read their own Match vote';
   END IF;
-END $;
+END $test$;
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;

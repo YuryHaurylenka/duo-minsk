@@ -72,6 +72,7 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] CORS ограничен известными доменами, нет wildcard с credentials.
 - [ ] Авторизация и права доступа проверяются сервером, а не только скрытием кнопок.
 - [ ] RLS включён на пользовательских и парных данных; есть тесты чтения/изменения чужих записей.
+- [ ] Все Supabase migrations и RLS integration scripts проходят PostgreSQL syntax/delimiter validation; отсутствие live DB secret явно считается непроверенным RLS, а не успешной проверкой.
 - [ ] Проверены IDOR, mass assignment, SQL injection, XSS, CSRF-поведение и открытые redirect URL.
 - [ ] Валидация и ограничения длины/типа входных данных действуют на backend.
 - [ ] Rate limit для регистрации, входа, AI generation, приглашений и публичных API.

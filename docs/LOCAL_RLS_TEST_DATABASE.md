@@ -53,3 +53,17 @@ After the baseline is reviewed:
 - Never put a database password, connection URI, or production dump containing rows in Git.
 - The developer-local Docker container is not reachable by GitHub-hosted Actions at `127.0.0.1`; CI must create its own disposable service/stack.
 - Do not claim RLS integration passed until the real schema and Supabase role behavior are exercised.
+
+
+## Follow-up investigation: backend metadata is not a complete baseline
+
+The repository's SQLAlchemy metadata in `backend/app/models/entities.py` is a useful partial reference. It declares these application tables: `cities`, `places`, `couples`, `couple_members`, `place_activity`, `personal_place_activity`, `recommendation_feedback`, `duo_events`, `duo_date_plans`, and `duo_place_updates`.
+
+It is not authoritative enough to bootstrap the production database:
+
+- The ORM metadata does not define Supabase-managed `auth.users`, `auth.uid()`, or platform roles.
+- It does not define the complete set of event-ingestion control tables, Match tables, private-schema functions, grants, or RLS policies.
+- Some integrity constraints and database-side defaults are maintained in SQL migrations or in the live schema rather than represented fully in the ORM models.
+- The only Alembic revision in the repository is `0001_create_places.py`; it creates the places table only. The Alembic environment imports the metadata, but there is no complete initial revision that builds the current Supabase database.
+
+A metadata-generated `create_all` script would therefore be a partial mock, not a trustworthy Supabase baseline. It must not be used to claim RLS coverage. The correct bootstrap still needs a reviewed schema-only export or a deliberately authored, complete baseline that is reconciled against an authorized schema inspection. No Primary database access was performed during this investigation.

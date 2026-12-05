@@ -697,3 +697,34 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .planner-mode-switch button{min-height:44px}
   .ai-prompt-field textarea{min-height:150px}
 }
+
+
+/* DUO typography direction: independent city magazine, not generic SaaS */
+:root{
+  --font-body:'Onest',system-ui,sans-serif;
+  --font-display:'Prata',Georgia,serif;
+}
+html,body,#root,button,input,select,textarea{
+  font-family:var(--font-body);
+}
+.duo-hero .hero-copy h1,
+.section-head h2,
+.planner-panel h2,
+.plan-preview h2,
+.match-heading h2,
+.match-welcome h2,
+.modal h2{
+  font-family:var(--font-display)!important;
+  font-weight:400!important;
+  letter-spacing:-.045em!important;
+}
+.duo-hero .hero-copy h1{
+  line-height:1.02;
+  letter-spacing:-.055em!important;
+}
+.section-head h2{letter-spacing:-.035em!important}
+.place-title-row h3,.event-info h3,.match-card-content h3{
+  font-family:var(--font-body)!important;
+  font-weight:700;
+  letter-spacing:-.035em;
+}

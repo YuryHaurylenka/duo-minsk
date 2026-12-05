@@ -27,7 +27,7 @@ function normalizePlaceChainName(value) {
     .normalize('NFKC')
     .toLocaleLowerCase('ru')
     .replace(/[ё]/g, 'е')
-    .replace(/[^\\p{L}\\p{N}]+/gu, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 

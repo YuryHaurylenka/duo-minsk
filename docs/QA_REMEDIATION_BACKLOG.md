@@ -9,6 +9,7 @@
 
 - [!] CI `#354` для docs-only commit `b5408cb` выявил дополнительный реальный overflow: `/analytics` при viewport `1440px` расширял document до `1513px` (19 browser tests passed, 1 failed). Backend и frontend build/unit/audit прошли.
 - [x] Исправлены потенциальные intrinsic-width причины в analytics grid: `min-width: 0`, `minmax(0, …)` для колонок и согласованные responsive breakpoints. E2E диагностика теперь выводит конкретные элементы, выходящие за viewport. Подтверждение исправления ожидается новым CI.
+- [x] Добавлен password recovery UI: запрос письма с `redirectTo` на текущий deployment origin, generic response без раскрытия существования аккаунта, обработка `PASSWORD_RECOVERY` и установка нового пароля через Supabase `updateUser`. Добавлен Playwright тест на recover endpoint; выполнение ожидает CI `#356`.
 
 - [x] CI run `#346` для `6b9b9cd`: backend `135 passed`; frontend unit tests, `npm audit` и production build прошли; Playwright browser smoke — `20 passed`.
 - [x] CI run `#353` для `534d4bb`: backend `135 passed`, frontend unit tests/audit/production build прошли, Playwright browser smoke — `20 passed`; Preview deployment `dpl_9xHfHpr8dxyTmRanwcsL34aMUXjQ` — READY.
@@ -17,7 +18,7 @@
 - [!] Live PostgreSQL RLS тесты пропущены: `DUO_RLS_TEST_DATABASE_URL` не настроен.
 - [x] В текущей auth-итерации добавлена защита от смешивания клиентских данных при переключении аккаунта: activity cache записывается только после загрузки данных владельца; при смене user ID старые profile/activity/plans очищаются до загрузки нового аккаунта. Preferences и health settings хранятся в отдельных localStorage namespaces для каждого пользователя.
 - [x] Начальная загрузка Supabase session больше не может перезаписать более свежее событие auth state.
-- [!] Реальная доставка confirmation email, password recovery, refresh/expiry и тестирование двумя настоящими аккаунтами по-прежнему не подтверждены.
+- [!] Реальная доставка confirmation email и recovery email, callback allow-list, refresh/expiry и тестирование двумя настоящими аккаунтами по-прежнему не подтверждены. Password recovery flow покрыт mock E2E, не live email.
 
 ## 0. Что уже сделано в этой итерации
 

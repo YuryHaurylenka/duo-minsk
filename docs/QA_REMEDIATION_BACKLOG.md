@@ -8,6 +8,7 @@
 ## Последнее подтверждение CI и auth audit (5 декабря 2026)
 
 - [x] CI run `#346` для `6b9b9cd`: backend `135 passed`; frontend unit tests, `npm audit` и production build прошли; Playwright browser smoke — `20 passed`.
+- [x] CI run `#353` для `534d4bb`: backend `135 passed`, frontend unit tests/audit/production build прошли, Playwright browser smoke — `20 passed`; Preview deployment `dpl_9xHfHpr8dxyTmRanwcsL34aMUXjQ` — READY.
 - [x] Исправлена прокрутка fixed sidebar: нижняя кнопка аккаунта доступна на коротком desktop viewport; E2E проверяет именно `.user-mini`.
 - [!] Browser smoke пишет ожидаемые proxy warnings для `/api/ai/status`, поскольку тестовый frontend запускается без backend; AI API сценарии должны мокировать endpoint или запускать backend.
 - [!] Live PostgreSQL RLS тесты пропущены: `DUO_RLS_TEST_DATABASE_URL` не настроен.

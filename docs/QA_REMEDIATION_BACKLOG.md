@@ -253,4 +253,11 @@
 
 - [x] Browser matrix выявил выход графика Recharts за viewport на маршруте /analytics при ширине 1440 px (SVG доходил до x=1513).
 - [x] Ограничена ширина grid/chart контейнеров; добавлены clipping и inline-size containment для графика, чтобы intrinsic-размер SVG не расширял страницу.
-- [ ] Повторно пройти полный Playwright viewport matrix и проверить, что исправление не обрезает tooltip.
+- [x] Повторный Playwright прогон CI #406 прошёл: browser smoke, backend и frontend build/unit tests завершились успешно. Отдельный тест на tooltip clipping пока не добавлен.
+
+
+## Карта: независимые филиалы mooon (5 декабря 2026)
+
+- [x] Добавлен Playwright сценарий с тремя адресными точками mooon: Minsk City Mall, Dana Mall и Palazzo.
+- [x] Тест проверяет три независимых результата списка, три Leaflet CircleMarker и явную маркировку координат как ориентировочных.
+- [ ] Дождаться CI для нового E2E; фикстура проверяет UI/геометрию, но не подтверждает импорт seed в live DB.

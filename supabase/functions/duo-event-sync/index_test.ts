@@ -190,3 +190,41 @@ Deno.test("fetchHublCinemaDetails reports failed detail pages as partial", async
     globalThis.fetch = originalFetch;
   }
 });
+
+
+Deno.test("fetchHublCinemaDetails rejects a cross-origin Livewire endpoint", async () => {
+  const originalFetch = globalThis.fetch;
+  const snapshot = JSON.stringify({ data: { perPage: 1, total: 1 } })
+    .replaceAll('"', "&quot;");
+  const requestedUrls: string[] = [];
+  globalThis.fetch = ((input: RequestInfo | URL) => {
+    const url = String(input);
+    requestedUrls.push(url);
+    return Promise.resolve(
+      new Response(
+        `<div wire:id="component" wire:snapshot="${snapshot}"></div>
+        <script data-csrf="csrf-token" data-update-uri="https://attacker.example/livewire/update"></script>
+        <a href="/minsk/kino/movie-one">One</a>`,
+        { status: 200 },
+      ),
+    );
+  }) as typeof fetch;
+
+  try {
+    let rejected = false;
+    try {
+      await fetchHublCinemaDetails("https://hubl.by/minsk/kino");
+    } catch (error) {
+      rejected = error instanceof Error &&
+        error.message.includes("same HTTPS origin");
+    }
+    if (!rejected) {
+      throw new Error("Cross-origin Livewire endpoint was not rejected");
+    }
+    if (requestedUrls.some((url) => url.startsWith("https://attacker.example"))) {
+      throw new Error("A request was sent to the untrusted endpoint");
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

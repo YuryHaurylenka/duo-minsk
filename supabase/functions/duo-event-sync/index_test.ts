@@ -228,3 +228,31 @@ Deno.test("fetchHublCinemaDetails rejects a cross-origin Livewire endpoint", asy
     globalThis.fetch = originalFetch;
   }
 });
+
+
+Deno.test("fetchHublCinemaDetails rejects a non-Hubl catalog URL before fetching", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestCount = 0;
+  globalThis.fetch = (() => {
+    requestCount += 1;
+    return Promise.resolve(new Response("unexpected", { status: 200 }));
+  }) as typeof fetch;
+
+  try {
+    let rejected = false;
+    try {
+      await fetchHublCinemaDetails("https://attacker.example/minsk/kino");
+    } catch (error) {
+      rejected = error instanceof Error &&
+        error.message.includes("Minsk cinema page on HTTPS hubl.by");
+    }
+    if (!rejected) {
+      throw new Error("Non-Hubl catalog URL was not rejected");
+    }
+    if (requestCount !== 0) {
+      throw new Error("The untrusted catalog URL was fetched before validation");
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

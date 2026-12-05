@@ -8,10 +8,13 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Too
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Bookmark, CalendarDays, Check, Compass, Heart, MapPin, Menu, NotebookPen, Plus, Search, Settings2, Sparkles, Star, Ticket, Users, X, Zap, ThumbsUp, ThumbsDown, RefreshCw, ChevronUp, ChevronDown, Pencil, Trash2, Save } from 'lucide-react';
 import './style.css';
 import { toActivitySyncPayload } from './activity.js';
+import { parseAuthRedirectError } from './auth-redirect.js';
 import { canPersistSessionData, sessionOwnerId, sessionStorageKey, shouldApplyInitialSession } from './session-scope.js';
 import { groupCinemaEvents } from './event-groups.js';
 import { groupPlacesByChain } from './place-groups.js';
 
+const startupAuthRedirectError=parseAuthRedirectError(window.location.href);
+if(startupAuthRedirectError)window.history.replaceState(window.history.state,'',startupAuthRedirectError.cleanUrl);
 const SUPABASE_URL='https://crlbtvktwyijkbiiglpk.supabase.co';
 const SUPABASE_KEY='sb_publishable_Wdtfv5freKo6BJXg8ETAVw_0qb9H5cB';
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -156,6 +159,7 @@ function App(){
  const api=async(path,opts={})=>{const headers={'Content-Type':'application/json',...(opts.headers||{})};if(session?.access_token)headers.Authorization='Bearer '+session.access_token;const res=await fetch('/api'+path,{...opts,headers,body:opts.body?JSON.stringify(opts.body):undefined});if(res.status===204)return null;const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.detail||'API error '+res.status);return data};
  const notify=(msg)=>{setToast(msg);setTimeout(()=>setToast(''),2600)};
  useEffect(()=>{let authEventReceived=false;const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{authEventReceived=true;setSession(nextSession);if(event==='PASSWORD_RECOVERY'){setAuthMode('recovery');setAuthMessage('Введите новый пароль для вашего аккаунта.');setAuthOpen(true)}});supabase.auth.getSession().then(({data,error})=>{if(!error&&shouldApplyInitialSession(authEventReceived))setSession(data.session)}).catch(()=>{});return()=>subscription.unsubscribe()},[]);
+ useEffect(()=>{if(!startupAuthRedirectError)return;setAuthMode('login');setAuthMessage(startupAuthRedirectError.message);setAuthOpen(true)},[]);
  useEffect(()=>{let active=true;fetch('/api/ai/status').then(response=>response.ok?response.json():Promise.reject(new Error('AI status unavailable'))).then(data=>{if(active)setAiAvailable(data.available===true)}).catch(()=>{if(active)setAiAvailable(false)});return()=>{active=false}},[]);
  useEffect(()=>{localStorage.setItem('duoCity',city)},[city]);
  useEffect(()=>{if(!canPersistSessionData(preferencesOwner,session))return;localStorage.setItem(sessionStorageKey('duoPreferences',session),JSON.stringify(preferences))},[preferences,session?.user?.id,preferencesOwner]);

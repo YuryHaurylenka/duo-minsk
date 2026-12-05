@@ -208,6 +208,15 @@ test('Wikimedia photo cards show creator and license attribution, failed photos 
 });
 
 
+test('Supabase auth redirect errors are shown and cleaned from the URL', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.goto('/#error=access_denied&error_code=otp_expired&error_description=Email+link+expired');
+
+  await expect(page.getByRole('heading', { name: 'Войти в DUO' })).toBeVisible();
+  await expect(page.getByText('Ссылка подтверждения или восстановления устарела. Запросите новое письмо.')).toBeVisible();
+  await expect(page).toHaveURL('http://127.0.0.1:4173/');
+});
+
 for (const route of routes) {
   test(`renders DUO without a blank screen at ${route}`, async ({ page }) => {
     await mockCatalogApi(page);

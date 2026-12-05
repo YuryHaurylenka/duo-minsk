@@ -29,3 +29,19 @@ def test_couple_activity_transfer_is_rejected():
     assert "RLS allowed User A to transfer couple activity to Couple C" in attack
     assert "IF affected <> 1 THEN" not in attack
     assert "EXCEPTION WHEN insufficient_privilege THEN NULL;" in attack
+
+
+def test_date_plan_creator_cannot_be_reassigned():
+    migration = (REPOSITORY_ROOT / "supabase" / "migrations" /
+                 "20261206000100_prevent_plan_creator_reassignment.sql").read_text()
+    sql = RLS_SQL.read_text()
+    attack = sql.split("-- The original creator is audit metadata", 1)[1]
+    attack = attack.split("  DELETE FROM public.place_activity", 1)[0]
+
+    assert "BEFORE UPDATE OF created_by ON public.duo_date_plans" in migration
+    assert "NEW.created_by IS DISTINCT FROM OLD.created_by" in migration
+    assert "USING ERRCODE = '42501'" in migration
+    assert "SET created_by = current_setting('duo.test.user_b')::uuid" in attack
+    assert "IF NOT EXISTS (" in attack
+    assert "created_by = current_setting('duo.test.user_a')::uuid" in attack
+    assert "Date plan creator cannot be changed" in migration

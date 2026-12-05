@@ -295,3 +295,15 @@
 - [x] startDate/endDate проходят единый parser; невалидные даты отбрасываются.
 - [x] Добавлены backend regression tests для naive Minsk time, UTC offset, invalid values и полного ScreeningEvent.
 - [!] Это исправляет нормализацию времени, но не доказывает live Hubl JSON-LD ingestion: фактическая разметка Hubl всё ещё должна быть проверена на backend Preview.
+
+## Auth redirect recovery hardening (6 декабря 2026)
+
+- [x] Добавлен чистый parser ошибок Supabase redirect: hash/query, `otp_expired`, `access_denied`, потерянное/истёкшее PKCE state и безопасный fallback.
+- [x] Ошибка возврата показывается в login modal; чувствительное описание провайдера не выводится, auth error query/hash параметры удаляются из видимого URL.
+- [x] Добавлены 5 unit-тестов на hash/query, сохранение не-auth параметров, обычный URL и неизвестные ошибки.
+- [x] Frontend unit suite: 21 passed; production build завершился успешно; полный Playwright browser smoke: 28 passed (включая проверку auth redirect error).
+- [x] Подготовлен `docs/SUPABASE_AUTH_RUNBOOK.md` с точными значениями Site URL/Redirect URLs, требованиями к Confirmation/Recovery шаблонам и ручной матрицей приёмки.
+- [!] Код не может исправить отклонённый Supabase redirect allow-list или Site URL. Dashboard не менялся; реальные email confirmation/recovery потоки ещё не проверены.
+- [ ] Владелец применяет настройки Auth URL Configuration и Email Templates по runbook.
+- [ ] Пройти тестовую регистрацию и восстановление пароля с реальными письмами; проверить refresh, logout и другой аккаунт.
+- [ ] Получить CI и browser smoke для этой ветки; не объединять PR до завершения ручной Auth-проверки.

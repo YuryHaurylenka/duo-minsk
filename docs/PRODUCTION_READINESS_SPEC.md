@@ -87,6 +87,11 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] Гостевые данные мигрируют в аккаунт без потерь и дубликатов; конфликт решается предсказуемо.
 - [ ] Приватные данные недоступны после logout и из другого аккаунта.
 - [ ] Нет localhost redirect в production.
+- [ ] Supabase Site URL установлен в Production origin; Production origin присутствует в Redirect URLs allow list.
+- [ ] Confirmation и Recovery email templates используют ConfirmationURL либо корректно сохраняют RedirectTo; ссылки не собираются из localhost SiteURL.
+- [ ] Ошибки callback (expired/reused/invalid link, missing PKCE state) показываются в понятном UI и не оставляют auth error параметры в адресной строке.
+- [ ] Sign-up и password recovery проверены реальными письмами на тестовом аккаунте в Production и локальном окружении; Preview URL разрешается только при необходимости.
+- [ ] Подробный dashboard runbook и ручные критерии: [SUPABASE_AUTH_RUNBOOK.md](./SUPABASE_AUTH_RUNBOOK.md).
 
 ### 2.4 Данные и целостность
 - [ ] Все реальные места имеют стабильный ID/slug и нормализованные категории.

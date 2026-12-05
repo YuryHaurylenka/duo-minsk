@@ -303,5 +303,6 @@
 - [x] Добавлен backend regression test, проверяющий корректность dollar-quote delimiters во всех SQL-файлах Supabase и отклоняющий одиночный `$`.
 - [x] Regression test: 2 passed.
 - [x] PostgreSQL parser (`pglast`) принял все 48 SQL migrations/tests.
+- [x] CI выводит GitHub Actions warning `RLS integration unverified`, если секрет подключения отсутствует; зелёный job больше не выглядит как подтверждение RLS.
 - [!] Это подтверждает SQL outer syntax и баланс dollar-quote delimiters, но не исполняет PL/pgSQL тела и не заменяет тест на реальном Supabase PostgreSQL.
 - [ ] Обеспечить `DUO_RLS_TEST_DATABASE_URL` в защищённом CI environment и добиться фактического запуска `rls_isolation.sql`; отсутствие секрета должно оставаться статусом «не проверено».

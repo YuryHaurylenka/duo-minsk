@@ -25,6 +25,7 @@ def test_multi_location_cinema_chains_are_represented_as_separate_branches():
     by_name = {}
     for place in cinemas:
         by_name.setdefault(place["n"], []).append(place)
+    by_slug = {place["slug"]: place for place in cinemas}
 
     assert len(by_name["mooon"]) == 3
     assert len(by_name["АртКинотеатр"]) == 2

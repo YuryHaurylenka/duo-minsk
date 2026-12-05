@@ -110,7 +110,7 @@ def _parse_source(key, url, city_slug="minsk"):
             )
             venue = _text(location.get("name"))
             event_type = _text(event.get("eventType"))
-            is_movie = bool(event.get("screeningOf") or event.get("workPresented")) or bool(
+            is_movie = key == "hubl-cinema" or bool(event.get("screeningOf") or event.get("workPresented")) or bool(
                 re.search(r"кино|фильм|cinema", " ".join((event_type, title, venue)), re.IGNORECASE)
             )
             items.append({
@@ -121,7 +121,7 @@ def _parse_source(key, url, city_slug="minsk"):
                 "address": str(address)[:500], "starts_at": start, "ends_at": event.get("endDate"),
                 "price_min": price, "price_max": price, "currency": "BYN",
                 "image_url": _image_url(event.get("image"), event_url),
-                "ticket_url": offers.get("url") if isinstance(offers, dict) else None,
+                "ticket_url": urljoin(event_url, str(offers.get("url"))) if isinstance(offers, dict) and offers.get("url") else None,
                 "status": "scheduled", "last_verified_at": datetime.now(timezone.utc),
             })
     return items

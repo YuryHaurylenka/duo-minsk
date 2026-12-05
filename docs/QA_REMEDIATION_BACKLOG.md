@@ -308,15 +308,14 @@
 - [ ] Обеспечить `DUO_RLS_TEST_DATABASE_URL` в защищённом CI environment и добиться фактического запуска `rls_isolation.sql`; отсутствие секрета должно оставаться статусом «не проверено».
 
 
-## Live RLS CI: безопасное подключение тестовой БД (6 декабря 2026)
+## Live RLS CI: disposable PostgreSQL runner (6 декабря 2026)
 
-- [x] Workflow уже читает repository Actions secret `DUO_RLS_TEST_DATABASE_URL` и передаёт его только команде `psql` для `supabase/tests/database/rls_isolation.sql`.
-- [x] При отсутствии секрета CI показывает warning `RLS integration unverified`; зелёный job не выдаёт отсутствие проверки за успех.
-- [ ] Владелец репозитория должен добавить GitHub Actions repository secret с именем `DUO_RLS_TEST_DATABASE_URL`.
-- [ ] Значение должно быть connection string отдельного disposable Supabase test project/database, с правами для fixture в `auth.users` и переключения DB roles; использовать прямое/session-mode соединение, не transaction pooler.
-- [ ] Запустить workflow повторно и проверить, что RLS suite реально исполнилась без warning. Production и основную подключённую БД не использовать.
-- [!] Я не могу создать корректный connection string без отдельной тестовой БД и её credentials; GitHub integration в этой сессии предоставляет чтение репозитория, но не запись Actions secrets. Не запрашивать секрет в чате.
-
+- [x] Добавлен test-only schema baseline `supabase/tests/database/bootstrap_schema.sql`, построенный по разрешённой read-only инспекции структуры Primary DB; production rows и secrets не экспортируются.
+- [x] Добавлен `scripts/run_rls_integration.sh`: bootstrap → security migration → `rls_isolation.sql`; все fixture-изменения находятся внутри тестовых транзакций.
+- [x] CI обновлён на одноразовый PostgreSQL 17.12 service container; для RLS suite больше не нужен внешний `DUO_RLS_TEST_DATABASE_URL` secret или отдельная облачная тестовая БД.
+- [ ] Дождаться CI на коммите с новым runner и подтвердить, что полный RLS suite завершился успешно, а не skipped.
+- [!] Disposable PostgreSQL baseline моделирует необходимые DUO schema/roles/auth.uid/RLS поведение, но не является полным hosted Supabase Auth stack; отдельные Preview/hosted Auth проверки остаются обязательными.
+- [x] Primary DB использовалась только для чтения метаданных таблиц, колонок, constraints, RLS policies и функций. Никаких записей, миграций, настроек или deploy-операций в Primary/Production не выполнялось.
 
 ## RLS ownership-transfer regression correction (6 декабря 2026)
 

@@ -117,7 +117,7 @@ def test_events_contract_returns_source_and_verification_metadata():
     assert payload[0]["title"] == "Winter market"
     assert payload[0]["status"] == "scheduled"
     assert payload[0]["source_url"] == "https://example.test/event"
-    assert payload[0]["last_verified_at"] == verified_at.isoformat()
+    assert datetime.fromisoformat(payload[0]["last_verified_at"].replace("Z", "+00:00")) == verified_at
     query = db.scalars.call_args.args[0]
     compiled = query.compile()
     bounds = [value for value in compiled.params.values() if isinstance(value, datetime)]

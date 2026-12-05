@@ -1,15 +1,18 @@
 from contextlib import asynccontextmanager
 import json
+import os
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 from decimal import Decimal
 from uuid import UUID, uuid4
 from fastapi import FastAPI, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select, func, or_, text, delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.config import get_settings
 from app.database import get_db
 from app.auth import AuthUser, require_user, require_match_user
@@ -244,8 +247,23 @@ def _recommendation_category(value: str | None) -> str:
     return "Другое"
 
 
+def _recommendation_health_safe(place: Place, preferences: dict[str, bool]) -> bool:
+    text_value = " ".join(str(getattr(place, field, "") or "") for field in ("name", "category", "description"))
+    exclusions = {
+        "mobility": r"картинг|скалолаз|каток|батут|бег|велосипед|прыжк",
+        "heights": r"высот|веревоч|скалодром|полет|прыжк",
+        "intense": r"экстрим|картинг|батут|интенсив|спорт",
+        "water": r"аква|бассейн|водн|дайв|саун",
+        "sensory": r"громк|клуб|концерт|лазер|шум",
+    }
+    return not any(
+        preferences.get(key, False) and re.search(pattern, text_value, re.IGNORECASE)
+        for key, pattern in exclusions.items()
+    )
+
+
 @app.post("/api/recommendations")
-def get_recommendations(payload: RecommendationRequest, user: AuthUser = Depends(require_user), db: Session = Depends(get_db)):
+def get_recommendations(payload: RecommendationRequest, user: AuthUser = Depends(require_match_user), db: Session = Depends(get_db)):
     """Rank active places using the current user's preferences and real activity signals."""
     city = require_active_city(db, payload.city_slug)
     member = db.scalar(select(CoupleMember).where(CoupleMember.user_id == user.id).limit(1))
@@ -310,7 +328,14 @@ def get_recommendations(payload: RecommendationRequest, user: AuthUser = Depends
     for place in places:
         category = _recommendation_category(place.category)
         activity = activity_by_slug.get(place.slug)
-        if place.slug in dismissed_slugs or category in avoided or place.risk == "avoid" or place.level > 3 or (activity and (activity.is_favorite or activity.visited_at)):
+        if (
+            place.slug in dismissed_slugs
+            or category in avoided
+            or place.risk == "avoid"
+            or place.level > 3
+            or not _recommendation_health_safe(place, payload.health_considerations.model_dump())
+            or (activity and (activity.is_favorite or activity.visited_at))
+        ):
             continue
         score = 0
         reasons = []
@@ -502,6 +527,64 @@ def sync_activity(items: list[ActivitySyncItem], user: AuthUser = Depends(requir
     return None
 
 
+
+
+@app.get("/api/ai/status")
+def get_ai_planner_status():
+    """Expose readiness only; never return provider names, URLs, or credentials."""
+    return {"available": bool(os.getenv("DUO_LLM_API_KEY", "").strip())}
+
+
+class AIDatePlanRequest(BaseModel):
+    request: str = Field(min_length=1, max_length=1200)
+    city_slug: str = Field(default="minsk", min_length=2, max_length=80)
+    constraints: dict = Field(default_factory=dict)
+    current_plan: dict | None = None
+
+
+@app.post("/api/ai/date-plan")
+async def create_ai_date_plan(
+    payload: AIDatePlanRequest,
+    user: AuthUser = Depends(require_user),
+):
+    """Generate a catalogue-grounded itinerary; authenticated to prevent anonymous LLM spend."""
+    from ai_planner import DatePlanner, PlannerConfigurationError
+
+    planner = DatePlanner(_ai_catalogue_request)
+    try:
+        result = await planner.plan(
+            payload.request,
+            city_slug=payload.city_slug,
+            constraints=payload.constraints,
+            current_plan=payload.current_plan,
+        )
+    except PlannerConfigurationError as exc:
+        raise HTTPException(status_code=503, detail="AI-планировщик пока не настроен. Администратору нужно добавить ключ LLM-провайдера.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        # Provider details and credentials must never be exposed to the browser.
+        raise HTTPException(status_code=502, detail="Не удалось получить AI-план. Попробуйте ещё раз позже.") from exc
+    return result.model_dump(mode="json")
+
+
+async def _ai_catalogue_request(method: str, path: str, *, params=None, payload=None):
+    """Read public catalogue data from the configured DUO API origin."""
+    import httpx
+    import os
+
+    base_url = os.getenv("DUO_API_URL", "https://minsk-date-ideas.vercel.app").rstrip("/")
+    async with httpx.AsyncClient(
+        base_url=base_url,
+        timeout=12.0,
+        follow_redirects=False,
+        trust_env=False,
+    ) as client:
+        response = await client.request(method, path, params=params, json=payload)
+        response.raise_for_status()
+        return response.json()
+
+
 @app.get("/api/plans", response_model=list[PlanOut])
 def list_plans(user: AuthUser = Depends(require_user), db: Session = Depends(get_db)):
     couple = get_couple(db, user)
@@ -606,7 +689,25 @@ def create_match_session(payload: MatchSessionCreate, user: AuthUser = Depends(r
     db.execute(text("INSERT INTO public.duo_match_sessions (id, couple_id, city_slug, created_by) VALUES (:id, :couple, :city, :user)"), {"id": session_id, "couple": couple.id, "city": city.slug, "user": user.id})
     for position, slug in enumerate(slugs):
         db.execute(text("INSERT INTO public.duo_match_candidates (session_id, place_slug, position) VALUES (:session, :slug, :position)"), {"session": session_id, "slug": slug, "position": position})
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # A concurrent request may have created the active round after our
+        # initial lookup. The database's partial unique index is authoritative.
+        db.rollback()
+        db.execute(text("SET LOCAL ROLE duo_match_backend"))
+        concurrent_session = db.execute(text("""
+            SELECT s.id, s.status, s.city_slug,
+                (SELECT count(*) FROM public.duo_match_candidates c WHERE c.session_id=s.id) AS candidate_count
+            FROM public.duo_match_sessions s
+            WHERE s.couple_id=:couple AND s.city_slug=:city AND s.status='active'
+            ORDER BY s.created_at DESC LIMIT 1
+        """), {"couple": couple.id, "city": city.slug}).mappings().first()
+        if not concurrent_session:
+            raise
+        return {"id": str(concurrent_session["id"]), "status": concurrent_session["status"],
+                "candidate_count": concurrent_session["candidate_count"],
+                "city_slug": concurrent_session["city_slug"], "resumed": True}
     return {"id": str(session_id), "status": "active", "candidate_count": len(slugs), "city_slug": city.slug, "resumed": False}
 
 
@@ -615,7 +716,7 @@ def _match_session_payload(session_id: UUID, user: AuthUser, couple: Couple, db:
     if not session_row:
         raise HTTPException(status_code=404, detail="Раунд DUO Match не найден")
     rows = db.execute(text("""
-        SELECT p.slug, p.name, p.category, p.description, p.address, p.rating, p.reviews, p.price_label, p.image_url, p.image_source_url, p.latitude, p.longitude, p.district, c.position,
+        SELECT p.slug, p.name, p.category, p.description, p.address, p.rating, p.reviews, p.price_label, p.image_url, p.image_source_url, p.image_author, p.image_license, p.image_license_url, p.latitude, p.longitude, p.district, c.position,
                bool_or(v.liked) FILTER (WHERE v.user_id = :user_id) AS my_vote,
                CASE
                    WHEN bool_or(v.liked) FILTER (WHERE v.user_id = :user_id) IS TRUE

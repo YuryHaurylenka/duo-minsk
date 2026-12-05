@@ -45,6 +45,9 @@ class PlaceOut(BaseModel):
     district: str | None = None
     image_url: str | None = None
     image_source_url: str | None = None
+    image_author: str | None = None
+    image_license: str | None = None
+    image_license_url: str | None = None
 
 
 class EventOut(BaseModel):
@@ -102,8 +105,17 @@ class CouplePreferencesIn(BaseModel):
     avoid: list[Literal["Бары и пабы", "Активности", "Культура", "Рестораны"]] = Field(default_factory=list, max_length=4)
 
 
+class ActivitySafetyPreferences(BaseModel):
+    mobility: bool = False
+    heights: bool = False
+    intense: bool = False
+    water: bool = False
+    sensory: bool = False
+
+
 class RecommendationRequest(BaseModel):
     city_slug: str = Field(default="minsk", min_length=2, max_length=80)
+    health_considerations: ActivitySafetyPreferences = Field(default_factory=ActivitySafetyPreferences)
     interests: list[Literal["Рестораны", "Кофейни", "Бары и пабы", "Активности", "Культура", "Прогулки и отдых", "Другое"]] = Field(default_factory=list, max_length=7)
     avoid: list[Literal["Бары и пабы", "Активности", "Культура", "Рестораны"]] = Field(default_factory=list, max_length=4)
     limit: int = Field(default=6, ge=1, le=12)

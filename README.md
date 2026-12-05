@@ -40,6 +40,8 @@ DUO helps couples and friends discover things to do, make decisions together, sa
 
 ## Product preview
 
+The home screen opens directly into Discover—there is no blocking welcome overlay. The interface follows an editorial, photo-led 2026 direction while keeping the catalogue, map, recommendations, events and planner as working product screens. See [`docs/PRODUCT_REDESIGN_SPEC.md`](docs/PRODUCT_REDESIGN_SPEC.md) for the product and quality requirements.
+
 <div align="center">
 
 [**Explore the live application →**](https://minsk-date-ideas.vercel.app)
@@ -82,6 +84,9 @@ DUO is built around a Python backend, a relational data model, and explicit acce
 | Schema migrations | Alembic + versioned Supabase SQL migrations |
 | Frontend | React + Vite |
 | Deployment | Vercel (API and web client) |
+| AI integrations | **Model Context Protocol (MCP), official Python SDK, tool-calling AI planner** |
+| AI orchestration | **Bounded tool loop, Pydantic structured output, catalogue grounding** |
+| HTTP client | **HTTPX (async)** |
 | Quality | Pytest, GitHub Actions, PostgreSQL isolation checks |
 
 ## Architecture at a glance
@@ -91,6 +96,7 @@ DUO is built around a Python backend, a relational data model, and explicit acce
 - **User-scoped access** — JWT identity is verified by the API; PostgreSQL Row-Level Security protects couple-related records.
 - **Explicit migrations** — application schema changes and database security changes are version-controlled.
 - **Multi-city foundation** — city-aware endpoints make it possible to add locations without mixing unverified catalog data.
+- **AI-agent integration** — a read-only MCP server exposes the live catalogue, event discovery, and optional personalized recommendations to MCP-compatible assistants; the web planner also supports a bounded LLM tool-calling workflow.
 - **Automated checks** — backend tests run in GitHub Actions on pushes and pull requests.
 
 ## API
@@ -109,10 +115,12 @@ A few key routes:
 | GET | `/api/places` | Discover places |
 | GET | `/api/places/{slug}` | Place details |
 | GET | `/api/events` | Local events |
+| GET | `/api/ai/status` | Public AI readiness check (no credentials exposed) |
 | GET | `/api/activity` | User activity |
 | PUT | `/api/activity` | Update activity |
 | GET | `/api/plans` | Saved plans |
 | POST | `/api/plans` | Create a plan |
+| POST | `/api/ai/date-plan` | Generate or conversationally revise an AI itinerary from verified places and scheduled events (authenticated; requires `DUO_LLM_API_KEY`) |
 
 Authenticated routes require a valid Supabase access token.
 
@@ -169,6 +177,7 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 .
 ├── backend/
 │   ├── app/                 # API, auth, models, schemas and services
+│   ├── mcp_server.py        # MCP tools for AI assistants
 │   ├── migrations/          # Alembic migrations
 │   └── seed/                # Catalog source data
 ├── public/                  # Web application assets and entry point
@@ -194,6 +203,8 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 
 - [Frontend guide](docs/FRONTEND.md)
 - [Security notes](docs/SECURITY.md)
+- [MCP server for AI assistants](docs/MCP_SERVER.md)
+- [AI Date Planner architecture](docs/AI_DATE_PLANNER.md)
 - [Product and market direction](docs/GO_TO_MARKET.md)
 
 ---

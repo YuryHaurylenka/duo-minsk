@@ -79,7 +79,8 @@ DUO должен быть полноценным сервисом, которы�
   - [ ] `set_couple_member_preferences` изменяет только JSON-путь текущего `auth.uid()` внутри его пары; live test подтверждает positive path, отказ для чужой пары, сохранность preferences партнёра и отклонение некорректного/слишком большого payload.
   - [ ] Автор общего `duo_date_plans` неизменяем: оба участника могут редактировать план, но `created_by` нельзя подменить; `updated_by` обязан соответствовать текущему пользователю.
   - [ ] Положительный сценарий проверяет, что второй участник пары может изменить поля общего плана и установить собственный `updated_by`, при этом `created_by` остаётся исходным автором.
-- [ ] Все Supabase migrations и RLS integration scripts проходят PostgreSQL syntax/delimiter validation; отсутствие live DB secret явно считается непроверенным RLS, а не успешной проверкой.
+- [ ] Все Supabase migrations и RLS integration scripts проходят PostgreSQL syntax/delimiter validation; полный RLS suite реально выполняется в CI на одноразовой PostgreSQL 17 базе, созданной из версионируемого test-only schema baseline; пропуск/отсутствие выполнения явно считается непроверенным RLS.
+- [ ] RLS CI не использует Primary/Production URL, credentials или пользовательские строки; baseline содержит только схему, роли, политики, grants и тестовые fixtures. Это проверяет воспроизводимые SQL/RLS-поведения DUO, но не эмулирует весь hosted Supabase Auth.
 - [ ] Проверены IDOR, mass assignment, SQL injection, XSS, CSRF-поведение и открытые redirect URL.
 - [ ] Валидация и ограничения длины/типа входных данных действуют на backend.
 - [ ] Rate limit для регистрации, входа, AI generation, приглашений и публичных API.
@@ -236,6 +237,13 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] Есть custom 404 и корректные meta для публичных страниц.
 
 ---
+
+### RLS integration test environment
+
+- CI обязан поднимать одноразовый PostgreSQL 17 service container и выполнять `scripts/run_rls_integration.sh` с `supabase/tests/database/bootstrap_schema.sql` и актуальными security migrations.
+- Для этого не требуется `DUO_RLS_TEST_DATABASE_URL` repository secret: connection string указывает только на ephemeral GitHub Actions service, уничтожаемый после job.
+- `bootstrap_schema.sql` — test-only schema baseline, собранный из разрешённой read-only проверки структуры Primary DB; он не является production migration и не содержит production rows/secrets.
+- Успешный прогон такого набора подтверждает SQL и проверяемые RLS-политики на disposable PostgreSQL, но не заменяет отдельные end-to-end проверки hosted Supabase Auth/Preview.
 
 ## 6. Автоматизация качества и обязательный цикл каждой итерации
 

@@ -192,12 +192,15 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 
 ## Roadmap
 
-- [ ] Strengthen end-to-end coverage for authentication and shared couple flows
-- [ ] Improve collaborative planning and date recommendations
-- [ ] Expand verified places and event coverage
-- [ ] Add more cities with localized catalogs
-- [ ] Explore additional shared-interest categories: movies, food, games, and trips
-- [ ] Introduce AI-assisted recommendations grounded in real catalog data
+The release target and acceptance gates are defined in [the DUO 10/10 execution standard](docs/DUO_10_OF_10_EXECUTION_STANDARD.md). Work is prioritized in this order:
+
+1. Close P0 security, data-integrity, authentication, and reliability blockers.
+2. Verify complete solo and two-account user journeys end to end.
+3. Finish the high-quality Minsk catalogue, map, events, and cinema experience.
+4. Improve grounded AI planning and measurable recommendations.
+5. Complete performance, accessibility, operations, and portfolio evidence.
+
+New cities, monetization, and unrelated verticals are explicitly out of the first release scope.
 
 ## Documentation
 
@@ -207,7 +210,8 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 - [AI Date Planner architecture](docs/AI_DATE_PLANNER.md)
 - [Product and market direction](docs/GO_TO_MARKET.md)
 - [Project status and handover](docs/PROJECT_STATUS.md)
-- [Production readiness specification](docs/PRODUCTION_READINESS_SPEC.md)
+- [10/10 execution standard — target quality and release gates](docs/DUO_10_OF_10_EXECUTION_STANDARD.md)
+- [Production readiness specification — detailed acceptance criteria](docs/PRODUCTION_READINESS_SPEC.md)
 - [QA remediation backlog](docs/QA_REMEDIATION_BACKLOG.md)
 
 ---

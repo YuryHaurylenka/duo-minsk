@@ -6,6 +6,11 @@ export function canPersistSessionData(loadedOwnerId, session) {
   return Boolean(loadedOwnerId) && loadedOwnerId === sessionOwnerId(session);
 }
 
+export function sessionStorageKey(namespace, session) {
+  const ownerId = sessionOwnerId(session);
+  return ownerId === 'guest' ? namespace : `${namespace}:${ownerId}`;
+}
+
 export function shouldApplyInitialSession(authEventReceived) {
   return !authEventReceived;
 }

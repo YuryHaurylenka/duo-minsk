@@ -67,7 +67,7 @@ jobs:
       - name: Run isolated PostgreSQL RLS integration tests
         env:
           DUO_RLS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/duo_rls_test
-        run: ../scripts/run_rls_integration.sh
+        run: bash ../scripts/run_rls_integration.sh
 
   frontend-build:
     name: Frontend production build

@@ -67,3 +67,14 @@ def test_couple_member_can_leave_without_removing_partner_in_live_suite():
     assert "IF affected <> 1 THEN" in scenario
     assert "user_id = current_setting('duo.test.user_f')::uuid" in scenario
     assert "Partner membership was removed when the other member left" in scenario
+
+
+def test_match_mutual_vote_scenario_restores_first_members_own_vote():
+    sql = RLS_SQL.read_text()
+    scenario = sql.split("-- Exercise the second member's Match vote", 1)[1]
+    scenario = scenario.split("-- A user who already belongs to a couple", 1)[0]
+    assert "PERFORM set_config('request.jwt.claim.sub', current_setting('duo.test.user_a'), true);" in scenario
+    assert "AND user_id = current_setting('duo.test.user_a')::uuid;" in scenario
+    assert "First member could not restore their own Match vote" in scenario
+    assert "PERFORM set_config('request.jwt.claim.sub', current_setting('duo.test.user_f'), true);" in scenario
+    assert "Expected one mutual Match after both members liked the candidate" in scenario

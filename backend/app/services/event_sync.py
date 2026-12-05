@@ -20,7 +20,7 @@ SOURCES = {
 def _walk_events(node):
     if isinstance(node, dict):
         typ = node.get("@type")
-        if typ in {"Event", "ScreeningEvent"} or isinstance(typ, list) and any(item in {"Event", "ScreeningEvent"} for item in typ):
+        if typ in ("Event", "ScreeningEvent") or isinstance(typ, list) and any(item in {"Event", "ScreeningEvent"} for item in typ):
             yield node
         for value in node.values():
             yield from _walk_events(value)

@@ -206,6 +206,9 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 - [MCP server for AI assistants](docs/MCP_SERVER.md)
 - [AI Date Planner architecture](docs/AI_DATE_PLANNER.md)
 - [Product and market direction](docs/GO_TO_MARKET.md)
+- [Project status and handover](docs/PROJECT_STATUS.md)
+- [Production readiness specification](docs/PRODUCTION_READINESS_SPEC.md)
+- [QA remediation backlog](docs/QA_REMEDIATION_BACKLOG.md)
 
 ---
 

@@ -63,6 +63,28 @@ BEGIN
   IF NOT has_function_privilege('authenticated', 'private.create_couple(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'authenticated must be able to execute private.create_couple';
   END IF;
+  IF has_function_privilege('anon', 'private.join_couple(text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.join_couple(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Couple join RPC grants are not restricted to authenticated/service roles';
+  END IF;
+  IF has_function_privilege('anon', 'private.set_couple_member_preferences(uuid,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.set_couple_member_preferences(uuid,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Member preference RPC grants are not restricted to authenticated users';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'private' AND p.proname = 'join_couple'
+      AND p.prosecdef IS TRUE AND p.proconfig @> ARRAY['search_path=""']
+  ) THEN
+    RAISE EXCEPTION 'private.join_couple must be SECURITY DEFINER with an empty search_path';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'private' AND p.proname = 'set_couple_member_preferences'
+      AND p.prosecdef IS TRUE AND p.proconfig @> ARRAY['search_path=""']
+  ) THEN
+    RAISE EXCEPTION 'private.set_couple_member_preferences must be SECURITY DEFINER with an empty search_path';
+  END IF;
   IF to_regprocedure('public.create_couple(text)') IS NOT NULL OR to_regprocedure('public.join_couple(text)') IS NOT NULL THEN
     RAISE EXCEPTION 'Couple RPCs must not remain in the exposed public schema';
   END IF;

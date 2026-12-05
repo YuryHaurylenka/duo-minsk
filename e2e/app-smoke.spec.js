@@ -246,13 +246,30 @@ test('primary screens do not overflow across the release viewport matrix', async
 
     for (const width of [320, 390, 768, 900, 1440]) {
       await page.setViewportSize({ width, height: 900 });
-      const dimensions = await page.evaluate(() => ({
-        viewport: document.documentElement.clientWidth,
-        document: document.documentElement.scrollWidth,
-      }));
+      const dimensions = await page.evaluate(() => {
+        const viewport = document.documentElement.clientWidth;
+        const offenders = [...document.querySelectorAll('body *')]
+          .map(element => {
+            const rect = element.getBoundingClientRect();
+            return {
+              tag: element.tagName.toLowerCase(),
+              className: typeof element.className === 'string' ? element.className : '',
+              right: Math.round(rect.right),
+              width: Math.round(rect.width),
+            };
+          })
+          .filter(element => element.width > 0 && element.right > viewport + 1)
+          .sort((a, b) => b.right - a.right)
+          .slice(0, 5);
+        return {
+          viewport,
+          document: document.documentElement.scrollWidth,
+          offenders,
+        };
+      });
       expect(
         dimensions.document,
-        `${route} should not overflow horizontally at ${width}px`,
+        `${route} should not overflow horizontally at ${width}px; offenders: ${JSON.stringify(dimensions.offenders)}`,
       ).toBeLessThanOrEqual(dimensions.viewport + 1);
     }
   }

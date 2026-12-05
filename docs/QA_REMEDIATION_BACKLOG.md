@@ -11,7 +11,7 @@
 - [x] Исправлена прокрутка fixed sidebar: нижняя кнопка аккаунта доступна на коротком desktop viewport; E2E проверяет именно `.user-mini`.
 - [!] Browser smoke пишет ожидаемые proxy warnings для `/api/ai/status`, поскольку тестовый frontend запускается без backend; AI API сценарии должны мокировать endpoint или запускать backend.
 - [!] Live PostgreSQL RLS тесты пропущены: `DUO_RLS_TEST_DATABASE_URL` не настроен.
-- [x] В текущей auth-итерации добавлена защита от смешивания клиентских данных при переключении аккаунта: activity cache записывается только после загрузки данных владельца; при смене user ID старые profile/activity/plans очищаются до загрузки нового аккаунта.
+- [x] В текущей auth-итерации добавлена защита от смешивания клиентских данных при переключении аккаунта: activity cache записывается только после загрузки данных владельца; при смене user ID старые profile/activity/plans очищаются до загрузки нового аккаунта. Preferences и health settings хранятся в отдельных localStorage namespaces для каждого пользователя.
 - [x] Начальная загрузка Supabase session больше не может перезаписать более свежее событие auth state.
 - [!] Реальная доставка confirmation email, password recovery, refresh/expiry и тестирование двумя настоящими аккаунтами по-прежнему не подтверждены.
 

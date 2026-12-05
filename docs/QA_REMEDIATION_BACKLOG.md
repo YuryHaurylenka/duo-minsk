@@ -368,3 +368,10 @@
 - [x] Добавлены negative cases: нельзя изменить preferences чужой пары; payload с более чем 7 interests отклоняется SQLSTATE `22023`.
 - [x] Добавлен backend static regression test для направлений и результатов integration assertions.
 - [!] Live выполнение остаётся непроверенным без disposable Supabase-compatible schema.
+
+## Couple self-leave positive path (6 декабря 2026)
+
+- [x] Дополнен RLS suite положительным сценарием: пользователь удаляет только собственное членство в паре.
+- [x] Проверяется, что DELETE затронул ровно одну строку и второй участник остался в `couple_members`.
+- [x] Добавлен backend regression test, фиксирующий actor/target и ожидаемую cardinality.
+- [!] Live PostgreSQL execution остаётся заблокирован отсутствием полного disposable test baseline.

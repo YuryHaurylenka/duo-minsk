@@ -382,7 +382,33 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.duo_date_plans WHERE title = 'CROSS-COUPLE HACK') THEN
     RAISE EXCEPTION 'Cross-couple update changed User B data';
   END IF;
-END $$;
+END $;
+
+-- The second member of Couple A can edit the shared plan without rewriting its creator.
+SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_f'), true);
+SELECT set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_f'), 'role', 'authenticated')::text, true);
+DO $test$
+DECLARE affected integer;
+BEGIN
+  UPDATE public.duo_date_plans
+  SET title = 'Edited by second member',
+      updated_by = current_setting('duo.test.user_f')::uuid
+  WHERE couple_id = current_setting('duo.test.couple_a')::uuid;
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 1 THEN
+    RAISE EXCEPTION 'Second couple member could not edit the shared date plan';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.duo_date_plans
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND created_by = current_setting('duo.test.user_a')::uuid
+      AND updated_by = current_setting('duo.test.user_f')::uuid
+      AND title = 'Edited by second member'
+  ) THEN
+    RAISE EXCEPTION 'Second-member edit changed creator metadata or failed to record editor';
+  END IF;
+END $test$;
 
 -- A user who already belongs to a couple cannot join another one.
 SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_a'), true);

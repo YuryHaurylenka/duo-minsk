@@ -129,3 +129,40 @@ def test_sync_events_reports_empty_hubl_screening_feed(monkeypatch):
         "error": "No structured cinema screenings found; verify the live Hubl page format and parser.",
     }]
     assert session.committed is True
+
+
+def test_parse_event_datetime_treats_naive_values_as_minsk_local_time():
+    parsed = event_sync._parse_event_datetime("2026-12-10T19:00:00")
+    assert parsed is not None
+    assert parsed.isoformat() == "2026-12-10T19:00:00+03:00"
+
+
+def test_parse_event_datetime_preserves_explicit_utc_offset():
+    parsed = event_sync._parse_event_datetime("2026-12-10T16:00:00Z")
+    assert parsed is not None
+    assert parsed.isoformat() == "2026-12-10T16:00:00+00:00"
+
+
+def test_parse_event_datetime_rejects_invalid_values():
+    assert event_sync._parse_event_datetime("not-a-date") is None
+    assert event_sync._parse_event_datetime(None) is None
+
+
+def test_parse_source_uses_minsk_timezone_for_naive_screening_times(monkeypatch):
+    event = {
+        "@type": "ScreeningEvent",
+        "name": "Local time screening",
+        "startDate": "2026-12-10T19:30:00",
+        "endDate": "2026-12-10T21:00:00",
+        "screeningOf": {"@type": "Movie", "name": "Local time screening"},
+        "location": {"@type": "MovieTheater", "name": "mooon Dana Mall"},
+    }
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(event)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+    parsed = event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino")
+    assert len(parsed) == 1
+    assert parsed[0]["starts_at"].isoformat() == "2026-12-10T19:30:00+03:00"
+    assert parsed[0]["ends_at"].isoformat() == "2026-12-10T21:00:00+03:00"

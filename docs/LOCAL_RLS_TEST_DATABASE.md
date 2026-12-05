@@ -67,3 +67,7 @@ It is not authoritative enough to bootstrap the production database:
 - The only Alembic revision in the repository is `0001_create_places.py`; it creates the places table only. The Alembic environment imports the metadata, but there is no complete initial revision that builds the current Supabase database.
 
 A metadata-generated `create_all` script would therefore be a partial mock, not a trustworthy Supabase baseline. It must not be used to claim RLS coverage. The correct bootstrap still needs a reviewed schema-only export or a deliberately authored, complete baseline that is reconciled against an authorized schema inspection. No Primary database access was performed during this investigation.
+
+## Full Git-history check (6 December 2026)
+
+The local clone was unshallowed and the complete reachable `main` history was inspected for tracked/deleted SQL files. The history contains the incremental migrations listed above and one deleted duplicate couple-preferences migration; it contains no deleted initial DUO schema dump or bootstrap migration. This confirms that the missing baseline cannot be recovered from the repository's reachable Git history. No Primary database schema was queried or exported.

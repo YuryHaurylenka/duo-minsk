@@ -804,3 +804,25 @@ test('cinema chain is one catalogue card and exposes all mooon branches in detai
   await expect(branches.nth(2)).toContainText('Palazzo');
   await expect(dialog.locator('.detail-links a[href="https://mooon.by"]')).toBeVisible();
 });
+
+
+test('mooon branches render as three independent address points on the map', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.route('**/api/places*', route => route.fulfill({ json: [
+    ...licensedPlaces,
+    { id: 'mooon-one', slug: 'mooon-minsk-city-mall', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Толстого, 1, ТРК Minsk City Mall', latitude: 53.889721, longitude: 27.545688, location_verified_at: null, level: 1, risk: 'good' },
+    { id: 'mooon-two', slug: 'mooon-dana-mall', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Петра Мстиславца, 11, ТРЦ Dana Mall, 3 этаж', latitude: 53.933625, longitude: 27.652157, location_verified_at: null, level: 1, risk: 'good' },
+    { id: 'mooon-three', slug: 'mooon-palazzo', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Тимирязева, 74А, ТРЦ Palazzo, 3 этаж', latitude: 53.927294, longitude: 27.510648, location_verified_at: null, level: 1, risk: 'good' },
+  ] }));
+  await page.goto('/map');
+
+  const results = page.locator('.map-result');
+  await expect(results).toHaveCount(3);
+  await expect(page.locator('.map-results-head')).toContainText('3 точек');
+  await expect(results.nth(0)).toContainText('Minsk City Mall');
+  await expect(results.nth(1)).toContainText('Dana Mall');
+  await expect(results.nth(2)).toContainText('Palazzo');
+  await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive')).toHaveCount(3);
+  await expect(page.locator('.map-result-accuracy')).toHaveCount(3);
+  await expect(page.locator('.map-result-accuracy').first()).toContainText('Ориентир по адресу');
+});

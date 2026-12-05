@@ -12,8 +12,9 @@ def test_member_preferences_security_definer_is_hardened():
     assert "SET search_path = ''" in migration
     assert "requesting_user uuid := (SELECT auth.uid())" in migration
     assert "user_id = requesting_user" in migration
-    assert "REVOKE ALL ON FUNCTION private.set_couple_member_preferences(uuid, jsonb) FROM PUBLIC, anon" in migration
-    assert "GRANT EXECUTE ON FUNCTION private.set_couple_member_preferences(uuid, jsonb) TO authenticated" in migration
+    grants = (MIGRATIONS / "20261121173224_secure_couple_member_preferences.sql").read_text()
+    assert "REVOKE ALL ON FUNCTION private.set_couple_member_preferences(uuid, jsonb) FROM PUBLIC, anon" in grants
+    assert "GRANT EXECUTE ON FUNCTION private.set_couple_member_preferences(uuid, jsonb) TO authenticated" in grants
     assert migration.index("jsonb_typeof(target_preferences -> 'avoid')") < migration.index("jsonb_array_length(target_preferences -> 'interests')")
 
 

@@ -675,6 +675,44 @@ test('guest activity journal keeps favourites, visits, ratings and notes after r
 
 
 
+
+test('editing a plan from the calendar opens the planner editor and persists changes', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.addInitScript(() => {
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    localStorage.setItem('duoGuestPlans', JSON.stringify([{
+      id: 'calendar-edit-fixture',
+      title: 'План до редактирования',
+      plan_date: today,
+      budget: 80,
+      mood: 'surprise',
+      start_time: '18:00',
+      items: [{ kind: 'Место', title: 'Верхний город', place_slug: 'верхнии-город-и-площадь-свободы', time: '18:00', duration_minutes: 60, estimated_cost: null }],
+    }]));
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Календарь' }).click();
+  const calendar = page.locator('.duo-calendar');
+  const entry = calendar.locator('.calendar-entry').filter({ hasText: 'План до редактирования' });
+  await expect(entry).toBeVisible();
+  await entry.getByRole('button', { name: 'Открыть редактор плана' }).click();
+
+  const editor = page.locator('.plan-editor');
+  await expect(editor).toBeVisible();
+  const title = editor.locator('.plan-editor-fields label').first().locator('input');
+  await title.fill('План после редактирования');
+  await editor.getByRole('button', { name: 'Сохранить изменения' }).click();
+
+  await expect(page.locator('.saved-plan').filter({ hasText: 'План после редактирования' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('duoGuestPlans') || '[]')[0]?.title))
+    .toBe('План после редактирования');
+  await page.getByRole('button', { name: 'Календарь' }).click();
+  await expect(page.locator('.duo-calendar .calendar-entry').filter({ hasText: 'План после редактирования' })).toBeVisible();
+});
+
 test('calendar shows a saved guest plan, returns to today and deletes it permanently', async ({ page }) => {
   await mockCatalogApi(page);
   await page.addInitScript(() => {

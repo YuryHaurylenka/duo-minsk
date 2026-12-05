@@ -120,15 +120,23 @@ def _parse_source(key, url, city_slug="minsk"):
             location = event.get("location") or {}
             address = location.get("address") or {}
             if isinstance(address, dict):
-                address = ", ".join(filter(None, [address.get("streetAddress"), address.get("addressLocality")]))
+                street = re.sub(r"\\s+", " ", str(address.get("streetAddress") or "")).strip(" ,")
+                locality = re.sub(r"\\s+", " ", str(address.get("addressLocality") or "")).strip(" ,")
+                address = ", ".join(filter(None, [street, locality if locality and locality.casefold() not in street.casefold() else None]))
             offers = event.get("offers") or {}
             if isinstance(offers, list):
                 offers = offers[0] if offers else {}
-            price = offers.get("price") if isinstance(offers, dict) else None
-            try:
-                price = float(re.sub(r"[^0-9.]", "", str(price))) if price not in (None, "") else None
-            except ValueError:
-                price = None
+            price_min = offers.get("lowPrice", offers.get("price")) if isinstance(offers, dict) else None
+            price_max = offers.get("highPrice", offers.get("price")) if isinstance(offers, dict) else None
+
+            def parse_price(value):
+                try:
+                    parsed = float(re.sub(r"[^0-9.]", "", str(value))) if value not in (None, "") else None
+                    return parsed if parsed is not None and parsed >= 0 else None
+                except (TypeError, ValueError):
+                    return None
+
+            price_min, price_max = parse_price(price_min), parse_price(price_max)
             event_url = urljoin(
                 url,
                 event.get("url")
@@ -146,7 +154,7 @@ def _parse_source(key, url, city_slug="minsk"):
                 "description": BeautifulSoup(str(event.get("description") or ""), "html.parser").get_text(" ", strip=True)[:4000],
                 "category": "Кино" if is_movie else (event_type or "Событие"), "venue": venue,
                 "address": str(address)[:500], "starts_at": starts_at, "ends_at": ends_at,
-                "price_min": price, "price_max": price, "currency": "BYN",
+                "price_min": price_min, "price_max": price_max, "currency": (offers.get("priceCurrency") if isinstance(offers, dict) else None) or "BYN",
                 "image_url": _image_url(event.get("image"), event_url),
                 "ticket_url": urljoin(event_url, str(offers.get("url"))) if isinstance(offers, dict) and offers.get("url") else None,
                 "status": "scheduled", "last_verified_at": datetime.now(timezone.utc),

@@ -398,6 +398,22 @@ SELECT set_config('request.jwt.claims', json_build_object('sub', current_setting
 DO $test$
 DECLARE affected integer; mutual_count integer; own_vote boolean;
 BEGIN
+  -- Restore User A's own vote through User A's identity after the preceding
+  -- update-isolation assertion deliberately changed it to false.
+  PERFORM set_config('request.jwt.claim.sub', current_setting('duo.test.user_a'), true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_a'), 'role', 'authenticated')::text, true);
+  UPDATE public.duo_match_votes
+  SET liked = true
+  WHERE session_id = current_setting('duo.test.match_session_a')::uuid
+    AND place_slug = current_setting('duo.test.place_slug')
+    AND user_id = current_setting('duo.test.user_a')::uuid;
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 1 THEN
+    RAISE EXCEPTION 'First member could not restore their own Match vote';
+  END IF;
+  -- Now authenticate as the second member and update only their own vote.
+  PERFORM set_config('request.jwt.claim.sub', current_setting('duo.test.user_f'), true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_f'), 'role', 'authenticated')::text, true);
   SELECT count(*) INTO mutual_count
   FROM public.duo_match_votes
   WHERE session_id = current_setting('duo.test.match_session_a')::uuid;

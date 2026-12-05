@@ -352,3 +352,11 @@
 - [x] После атаки проверяется, что членство User F всё ещё существует.
 - [x] Добавлен backend regression test, фиксирующий субъект, цель и направление assertion.
 - [!] Это добавляет проверку в integration suite, но не подтверждает реальное поведение policy до запуска на отдельной disposable PostgreSQL/Supabase БД.
+
+## Privileged RPC and Match-role hardening audit (6 декабря 2026)
+
+- [x] Повторно проверены migration definitions для `private.join_couple` и `private.set_couple_member_preferences`: SECURITY DEFINER, пустой `search_path`, проверка `auth.uid()` и членства пары, явные EXECUTE grants.
+- [x] Проверена цепочка ролей Match: `duo_match_backend` — NOLOGIN/INHERIT, получает authenticated membership; browser role лишён прямого доступа к candidates/votes; `duo_api` может принять роль на транзакцию Match endpoint.
+- [x] В live RLS suite добавлены проверки `has_function_privilege`, `pg_proc.prosecdef` и пустого `search_path` для privileged RPCs.
+- [x] Добавлены backend static regression tests для миграций, role grants и runtime role switching.
+- [!] Это статические и SQL integration assertions; фактическое исполнение на disposable Supabase PostgreSQL остаётся непроверенным до восстановления полного test baseline.

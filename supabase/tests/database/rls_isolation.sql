@@ -219,25 +219,28 @@ BEGIN
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 0 THEN RAISE EXCEPTION 'User A modified % personal activity rows belonging to User B', affected; END IF;
 
+  -- A successful UPDATE would be an ownership-transfer vulnerability.
+  -- RLS may reject it with insufficient_privilege or hide the row (0 affected rows).
   BEGIN
     UPDATE public.personal_place_activity
-      SET user_id = current_setting('duo.test.user_b')::uuid
+      SET user_id = current_setting('duo.test.user_c')::uuid
       WHERE user_id = current_setting('duo.test.user_a')::uuid;
     GET DIAGNOSTICS affected = ROW_COUNT;
-    IF affected <> 1 THEN
-      RAISE EXCEPTION 'User A could not exercise the personal activity ownership-change test';
+    IF affected <> 0 THEN
+      RAISE EXCEPTION 'RLS allowed User A to transfer personal activity to User C';
     END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
+  -- Couple C has no activity fixture and User A is not a member of it.
   BEGIN
     UPDATE public.place_activity
-      SET couple_id = current_setting('duo.test.couple_b')::uuid
+      SET couple_id = current_setting('duo.test.couple_c')::uuid
       WHERE couple_id = current_setting('duo.test.couple_a')::uuid
         AND updated_by = current_setting('duo.test.user_a')::uuid;
     GET DIAGNOSTICS affected = ROW_COUNT;
-    IF affected <> 1 THEN
-      RAISE EXCEPTION 'User A could not exercise the couple activity ownership-change test';
+    IF affected <> 0 THEN
+      RAISE EXCEPTION 'RLS allowed User A to transfer couple activity to Couple C';
     END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;

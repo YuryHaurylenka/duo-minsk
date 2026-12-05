@@ -1,46 +1,37 @@
-# DUO — Editorial redesign & performance brief (2026)
+# DUO — визуальное ТЗ, направление 02
 
-## Design references and direction
+## Цель
+Сделать DUO современным, быстрым и узнаваемым городским гидом по Минску. Интерфейс должен помогать быстро выбрать место или занятие, а не выглядеть как лендинг студии дизайна.
 
-The visual reference is **By-Kin** (https://by-kin.com), described in a 2026 award-site review as an editorial studio experience with confident typography, restrained transitions and motion that supports continuity rather than spectacle. Use the craft principles, not its agency layout. The project should also borrow the clarity and typography-led storytelling of **Longbow** (Awwwards Site of the Day, 12 July 2026) without importing its heavy visual assets. Reference notes: [2026 award-winning sites](https://www.hontran.dev/blog/best-award-winning-websites-2026).
+## Визуальное направление
+Референсы по принципам: Airbnb и Headout — ясная навигация, заметный поиск, крупная фотография, понятная иерархия; современные яркие travel-интерфейсы — один уверенный акцент вместо множества декоративных цветов.
 
-DUO is a useful city guide, not a portfolio demo. Its design must feel like a premium independent city/culture magazine with a clear product interface.
+- Фон: холодный почти белый #F7F8FC.
+- Основной текст: глубокий графит #172033.
+- Акцент: насыщенный синий #315CF5; hover #2449D8.
+- Вторичные поверхности: белые; границы #E5E9F1; приглушённый текст #697386.
+- Заголовки: Space Grotesk; интерфейс и текст: Inter.
+- Не использовать бежево-зелёную/терракотовую палитру, декоративный serif, тяжёлые градиенты и случайную пастель.
 
-## Visual system
+## Компоновка
+- Первый экран компактный: ориентир 340–380 px на desktop, без огромного пустого hero.
+- Слева — ясный заголовок, короткое объяснение и 1–2 действия; справа — фотография/коллаж с реальными местами.
+- Поиск и основные сценарии находятся сразу под hero.
+- Контентная ширина 1280–1440 px, ровная сетка, одинаковые интервалы.
+- Карточки не должны выглядеть как отдельные тяжёлые панели: тонкая граница, минимум теней, фото и название на первом плане.
+- Sidebar белый и спокойный; активный пункт выделяется синим.
+- Мобильная версия — сначала смысл и поиск, затем фото и карточки; без горизонтального переполнения.
 
-- Palette: warm paper background `#F4F0E7`, deep forest navigation `#17342D`, ink `#1B2924`, vermilion accent `#DF6849`, muted sage and warm stone borders.
-- Typography: Manrope for interface and body; DM Serif Display for editorial display headings. Load only these two families, with swap and preconnect. No four-family font bundle.
-- Composition: generous editorial whitespace, oversized serif headline, strong image composition, clear grid, restrained rounded corners, no nested-card overload.
-- Photography: use existing source-backed venue images in cards; hero/editorial imagery is decorative and must not imply a verified venue. Preserve photo attribution and honest placeholders.
-- Navigation: deep forest sidebar with a clear active state; light paper content canvas; persistent but quiet top bar.
-- Motion: CSS-only microinteractions, short opacity/transform transitions, gentle hero float, staggered entrance. No WebGL, autoplay video, scroll hijacking, animated cursor, or continuous expensive filters. Respect reduced motion.
-- Responsive: 320px–1440px, no horizontal overflow, touch targets >=44px, mobile navigation remains usable.
+## Движение и производительность
+- CSS transitions для hover/focus, лёгкое появление секций и небольшие сдвиги карточек.
+- Никакого WebGL, фонового видео, тяжёлых canvas и новых animation-библиотек.
+- Уважать prefers-reduced-motion; не анимировать большие области постоянно.
+- Не добавлять JavaScript только ради декоративных эффектов.
 
-## Product behavior
-
-- Keep Discover as the immediate landing page; no blocking intro.
-- Preserve catalogue, search, categories, favourites, notes, history, map, events, planner, analytics, profile and DUO Match.
-- All visible controls must perform a real action; no decorative dead buttons.
-- Recommendations must use real catalogue entries, explain why they fit, respect health/accessibility exclusions before ranking and limit, and provide a useful empty state.
-- Never present category imagery as a verified venue photo.
-- AI planner must use exact catalogue/event grounding, be authenticated and bounded, preserve an existing plan on failure, and report provider errors safely.
-
-## Performance budgets
-
-- One font stylesheet, two families maximum; no duplicate preconnects or unnecessary font weights.
-- No new runtime animation dependency; prefer CSS transforms/opacity.
-- Hero: one eager image plus one lazy secondary image; all below-fold images lazy with fixed aspect ratios.
-- No new large image/video/3D payloads.
-- Keep map and chart dependencies out of the initial critical path where existing lazy-loading permits.
-- Avoid perpetual large blur/backdrop-filter layers and layout-triggering animations.
-- Verify desktop and mobile in Chromium, including reduced-motion mode.
-
-## Release acceptance
-
-1. Production HTML uses the new font request and deployed asset hashes differ from the previous release.
-2. Main page visibly changes: paper/forest/vermilion palette, editorial serif hero, new card and navigation treatment.
-3. No console/page errors, horizontal overflow, broken navigation or dead primary controls.
-4. Existing backend/frontend tests and browser smoke pass.
-5. `/api/ai/status` returns JSON and does not import the planner module.
-6. AI endpoint no longer fails because `httpx` is absent; exercise provider call with a safe mocked test, not a real paid request unless explicitly approved.
-7. Production deploy is verified by checking the live root HTML, assets, health and AI status.
+## Критерии приёмки
+- С первого взгляда понятны продукт, поиск и следующий шаг.
+- Цвета и типографика едины на главной, каталоге, карте, планировщике, профиле и модальных окнах.
+- Все интерактивные состояния имеют контраст и видимый focus.
+- Адаптивность desktop/tablet/mobile сохраняется.
+- Существующие функции, API и бизнес-логика не ломаются.
+- Проверить production build, unit tests и browser smoke tests.

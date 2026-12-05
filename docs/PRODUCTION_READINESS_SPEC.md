@@ -238,7 +238,7 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] Backend pytest.
 - [ ] Playwright smoke: главная, каталог, карта, Quick planner, AI planner, календарь, auth, profile, match.
 - [!] Текущие E2E явно проверяют узкие mobile viewports, но полная матрица 320/390/768/900/1440 для всех экранов пока не подтверждена.
-- [ ] Проверка viewport 320/390/768/900/1440 и overflow.
+- [!] Проверка viewport 320/390/768/900/1440 добавлена; CI `#354` выявил overflow на `/analytics` при 1440px, исправление ожидает подтверждения.
 - [ ] Проверка console errors и failed requests.
 - [ ] API contract tests для health, cities, places, events, planner, match.
 - [!] В `supabase/tests/database/rls_isolation.sql` расширено покрытие изоляции personal activity между двумя аккаунтами; live запуск не подтверждён без `DUO_RLS_TEST_DATABASE_URL`.
@@ -301,6 +301,7 @@ DUO должен быть полноценным сервисом, которы�
 | Backlog | `22b2ab6` | Актуализирован QA backlog | QUEUED на момент проверки | Не относится к runtime | — |
 | Reliability/auth/RLS coverage | `788bb38`, `d9976cf`, `a9dc757`, `3d4dc01` | Добавлены readiness/liveness regression tests, JWT rejection cases (issuer/audience/expiry/signature) и SQL RLS проверки личной активности между двумя аккаунтами | Backend `135 passed`; frontend unit tests, npm audit и production build прошли на `ec3cf99` | CI `#346`: backend `135 passed`, frontend unit tests/audit/build прошли, browser smoke `20 passed`; live RLS пропущен без `DUO_RLS_TEST_DATABASE_URL` | Полный auth flow, live RLS execution и data persistence на реальном Supabase ещё не подтверждены |
 | Sidebar reachability | `3768d20`, `a689521`, `6b9b9cd` | Добавлена вертикальная прокрутка fixed sidebar; E2E снова проверяет нижнюю кнопку аккаунта | READY | CI `#346`: browser smoke `20 passed` | Проверить полную responsive matrix и мобильное меню |
+| Desktop analytics overflow | `15204e7`, `544b84a` | Сужены grid tracks через `minmax(0, …)`, добавлен `min-width:0` для аналитических контейнеров; E2E сообщает виновные элементы overflow | Ожидает CI и Preview | CI `#354`: `/analytics` 1513px при viewport 1440px; fix внесён, ещё не подтверждён | Если тест упадёт снова — использовать offender report и исправить конкретный дочерний элемент |
 | Account session isolation & privacy | `917da13`, `b12e34a`, `8f19385`, `c6059ad`, `d2d250e`, `7558750`, `f424a9c` | Owner guard для activity cache, очистка предыдущего account state при смене user ID, защита initial session hydration, отдельные localStorage namespaces для preferences/health и удаление unguarded cache writer | READY для Preview `534d4bb` | CI `#353`: backend `135 passed`, frontend build/unit/audit passed, browser smoke `20 passed` | Реальный Supabase auth lifecycle, миграция данных и два аккаунта ещё не проверены |
 
 **Текущая позиция:** DUO ещё не объявляется production-ready. В репозитории уже есть полезная база автоматизации (20 browser smoke тестов и CI для backend/frontend), поэтому задача — расширить существующие тесты до полного релизного покрытия, а не создавать параллельный тестовый стек. Документ является обязательным планом, а прогресс отражается только по проверенным результатам.

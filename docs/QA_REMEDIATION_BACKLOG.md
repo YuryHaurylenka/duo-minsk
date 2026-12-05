@@ -7,6 +7,9 @@
 
 ## Последнее подтверждение CI и auth audit (5 декабря 2026)
 
+- [!] CI `#354` для docs-only commit `b5408cb` выявил дополнительный реальный overflow: `/analytics` при viewport `1440px` расширял document до `1513px` (19 browser tests passed, 1 failed). Backend и frontend build/unit/audit прошли.
+- [x] Исправлены потенциальные intrinsic-width причины в analytics grid: `min-width: 0`, `minmax(0, …)` для колонок и согласованные responsive breakpoints. E2E диагностика теперь выводит конкретные элементы, выходящие за viewport. Подтверждение исправления ожидается новым CI.
+
 - [x] CI run `#346` для `6b9b9cd`: backend `135 passed`; frontend unit tests, `npm audit` и production build прошли; Playwright browser smoke — `20 passed`.
 - [x] CI run `#353` для `534d4bb`: backend `135 passed`, frontend unit tests/audit/production build прошли, Playwright browser smoke — `20 passed`; Preview deployment `dpl_9xHfHpr8dxyTmRanwcsL34aMUXjQ` — READY.
 - [x] Исправлена прокрутка fixed sidebar: нижняя кнопка аккаунта доступна на коротком desktop viewport; E2E проверяет именно `.user-mini`.

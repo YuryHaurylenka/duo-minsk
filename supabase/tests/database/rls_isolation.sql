@@ -171,6 +171,26 @@ BEGIN
   IF visible_count <> 1 THEN RAISE EXCEPTION 'User A can see % couples; expected 1', visible_count; END IF;
   SELECT count(*) INTO visible_count FROM public.couple_members;
   IF visible_count <> 2 THEN RAISE EXCEPTION 'User A can see % memberships; expected 2', visible_count; END IF;
+
+  -- A member may leave their own couple, but must never remove their partner.
+  BEGIN
+    DELETE FROM public.couple_members
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND user_id = current_setting('duo.test.user_f')::uuid;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 0 THEN
+      RAISE EXCEPTION 'User A removed the other member from Couple A';
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.couple_members
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND user_id = current_setting('duo.test.user_f')::uuid
+  ) THEN
+    RAISE EXCEPTION 'Partner membership disappeared after unauthorized DELETE attempt';
+  END IF;
   SELECT count(*) INTO visible_count FROM public.duo_date_plans;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'User A can see % plans; expected 1', visible_count; END IF;
 

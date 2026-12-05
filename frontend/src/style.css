@@ -807,3 +807,24 @@ html,body,#root,button,input,select,textarea{
 @media(max-width:520px){
   .movie-screening{align-items:flex-start;flex-direction:column;gap:8px}
 }
+
+
+/* Analytics overflow regression: Recharts must stay inside its grid card. */
+.analytics-grid,
+.analytics-grid > .chart-panel,
+.analytics-grid .chart-area {
+  min-width: 0;
+  max-width: 100%;
+}
+.analytics-grid > .chart-panel {
+  overflow: hidden;
+}
+.analytics-grid .chart-area {
+  width: 100%;
+  overflow: hidden;
+  contain: inline-size;
+}
+.analytics-grid .chart-area .recharts-responsive-container,
+.analytics-grid .chart-area .recharts-wrapper {
+  max-width: 100%;
+}

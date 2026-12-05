@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import json
+import os
 import re
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -531,10 +532,7 @@ def sync_activity(items: list[ActivitySyncItem], user: AuthUser = Depends(requir
 @app.get("/api/ai/status")
 def get_ai_planner_status():
     """Expose readiness only; never return provider names, URLs, or credentials."""
-    from ai_planner import DatePlanner
-
-    planner = DatePlanner(_ai_catalogue_request)
-    return {"available": bool(planner.api_key)}
+    return {"available": bool(os.getenv("DUO_LLM_API_KEY", "").strip())}
 
 
 class AIDatePlanRequest(BaseModel):

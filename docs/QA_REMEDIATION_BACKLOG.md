@@ -316,3 +316,13 @@
 - [ ] Значение должно быть connection string отдельного disposable Supabase test project/database, с правами для fixture в `auth.users` и переключения DB roles; использовать прямое/session-mode соединение, не transaction pooler.
 - [ ] Запустить workflow повторно и проверить, что RLS suite реально исполнилась без warning. Production и основную подключённую БД не использовать.
 - [!] Я не могу создать корректный connection string без отдельной тестовой БД и её credentials; GitHub integration в этой сессии предоставляет чтение репозитория, но не запись Actions secrets. Не запрашивать секрет в чате.
+
+
+## RLS ownership-transfer regression correction (6 декабря 2026)
+
+- [x] Повторная проверка выявила инвертированные assertions в двух новых SQL attack cases: прежний вариант принимал успешный перенос personal activity и couple activity как допустимый результат.
+- [x] Исправлено: успешный UPDATE теперь приводит к явному падению теста; 0 изменённых строк (RLS USING) или `insufficient_privilege` (RLS WITH CHECK) считаются корректной блокировкой.
+- [x] Для personal activity используется User C без существующей записи, чтобы уникальный индекс не маскировал отсутствие RLS.
+- [x] Для couple activity используется Couple C без activity fixture, в которой User A не состоит, чтобы конфликт уникальности не маскировал отсутствие RLS.
+- [x] Добавлены два backend regression tests, фиксирующие направление assertions и тестовые цели.
+- [!] Это исправляет логику SQL-проверок, но live execution на Supabase-compatible PostgreSQL по-прежнему не подтверждён: нет отдельной тестовой БД и `DUO_RLS_TEST_DATABASE_URL`.

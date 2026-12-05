@@ -167,12 +167,12 @@ async function mockCatalogApi(page) {
   await page.route('**/api/places*', route => route.fulfill({ json: licensedPlaces }));
   await page.route('**/api/events*', route => route.fulfill({ json: [] }));
   await page.route('**/api/updates*', route => route.fulfill({ json: [] }));
+  await page.route('**/api/ai/status', route => route.fulfill({ json: { available: false } }));
 }
 
 const routes = ['/', '/planner', '/map', '/analytics'];
 
 async function openCatalogue(page) {
-  await page.addInitScript(() => sessionStorage.setItem('duoEntrySeen', '1'));
   await page.goto('/places');
 }
 
@@ -237,11 +237,41 @@ for (const route of routes) {
   });
 }
 
-test('welcome experience is accessible on first visit', async ({ page }) => {
+test('planner controls and AI prompt stay inside narrow mobile viewports', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.goto('/planner');
+  await expect(page.getByRole('heading', { name: /Спланируем что-то особенное/ })).toBeVisible();
+  await page.getByRole('button', { name: /AI-план/ }).click();
+  await expect(page.locator('#duoAiPrompt')).toBeVisible();
+
+  for (const width of [320, 360, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const layout = await page.evaluate(() => {
+      const selectors = ['.page-content', '.planner-layout', '.planner-panel', '.plan-preview', '.planner-mode-switch'];
+      const elements = Object.fromEntries(selectors.map(selector => {
+        const element = document.querySelector(selector);
+        const rect = element?.getBoundingClientRect();
+        return [selector, rect ? { left: rect.left, right: rect.right, width: rect.width } : null];
+      }));
+      return { viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, elements };
+    });
+    expect(layout.document, `planner should not overflow horizontally at ${width}px`).toBeLessThanOrEqual(layout.viewport + 1);
+    for (const [selector, bounds] of Object.entries(layout.elements)) {
+      expect(bounds, `${selector} should exist at ${width}px`).not.toBeNull();
+      expect(bounds.left, `${selector} left edge at ${width}px`).toBeGreaterThanOrEqual(-1);
+      expect(bounds.right, `${selector} right edge at ${width}px`).toBeLessThanOrEqual(layout.viewport + 1);
+    }
+  }
+});
+
+test('Discover is the direct landing page without a blocking welcome overlay', async ({ page }) => {
   await mockCatalogApi(page);
   await page.goto('/');
-  await expect(page.getByRole('dialog', { name: 'Добро пожаловать в DUO' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: /Не просто.*Создать момент/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Город ближе.*Моменты ярче/ })).toBeVisible();
+  await expect(page.locator('.entry-overlay')).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Добро пожаловать в DUO' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Смотреть места/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Подобрать вечер/ })).toBeVisible();
 });
 
 
@@ -352,7 +382,6 @@ test('verified venue websites are exposed as direct site links in place details'
 test('planner never stores generic search pages as venue websites', async ({ page }) => {
   await mockCatalogApi(page);
   await page.route('**/api/places*', route => route.fulfill({ json: [{ ...licensedPlaces[0], category: 'Кофейни', level: 1, risk: 'low', cost: 15, price_label: '15 BYN' }] }));
-  await page.addInitScript(() => sessionStorage.setItem('duoEntrySeen', '1'));
   await page.goto('/planner');
   await page.getByRole('button', { name: /Создать план/ }).click();
   await expect(page.getByRole('heading', { name: 'План-сюрприз' })).toBeVisible();
@@ -388,7 +417,6 @@ test('Google search and map URLs are not presented as official venue websites', 
 
 test('broken venue photos fall back to an explicitly labelled category illustration', async ({ page }) => {
   await mockCatalogApi(page);
-  await page.addInitScript(() => sessionStorage.setItem('duoEntrySeen', '1'));
   await page.route('https://upload.wikimedia.org/**', route => route.abort());
   await page.route('https://images.unsplash.com/**', route => route.fulfill({
     status: 200,
@@ -405,7 +433,6 @@ test('broken venue photos fall back to an explicitly labelled category illustrat
 
 test('DUO Match explains the sign-in requirement to guests and fits mobile screens', async ({ page }) => {
   await mockCatalogApi(page);
-  await page.addInitScript(() => sessionStorage.setItem('duoEntrySeen', '1'));
   await page.goto('/');
   await page.getByRole('button', { name: /DUO Match/ }).click();
 
@@ -472,7 +499,6 @@ test('catalogue and favourites have distinct navigation labels and empty states'
 
 test('map renders real locations and its search filters both map results and place selection', async ({ page }) => {
   await mockCatalogApi(page);
-  await page.addInitScript(() => sessionStorage.setItem('duoEntrySeen', '1'));
   await page.goto('/map');
 
   const map = page.locator('.duo-leaflet-map');
@@ -500,7 +526,6 @@ test('map renders real locations and its search filters both map results and pla
 
 test('detail dialogs support Escape and keep keyboard focus inside', async ({ page }) => {
   await mockCatalogApi(page);
-  await page.addInitScript(() => sessionStorage.setItem('duoEntrySeen', '1'));
   await page.goto('/places');
   await page.locator('.place-card').first().click();
 

@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import json
+import re
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 from decimal import Decimal
@@ -245,6 +246,21 @@ def _recommendation_category(value: str | None) -> str:
     return "Другое"
 
 
+def _recommendation_health_safe(place: Place, preferences: dict[str, bool]) -> bool:
+    text_value = " ".join(str(getattr(place, field, "") or "") for field in ("name", "category", "description"))
+    exclusions = {
+        "mobility": r"картинг|скалолаз|каток|батут|бег|велосипед|прыжк",
+        "heights": r"высот|веревоч|скалодром|полет|прыжк",
+        "intense": r"экстрим|картинг|батут|интенсив|спорт",
+        "water": r"аква|бассейн|водн|дайв|саун",
+        "sensory": r"громк|клуб|концерт|лазер|шум",
+    }
+    return not any(
+        preferences.get(key, False) and re.search(pattern, text_value, re.IGNORECASE)
+        for key, pattern in exclusions.items()
+    )
+
+
 @app.post("/api/recommendations")
 def get_recommendations(payload: RecommendationRequest, user: AuthUser = Depends(require_match_user), db: Session = Depends(get_db)):
     """Rank active places using the current user's preferences and real activity signals."""
@@ -311,7 +327,14 @@ def get_recommendations(payload: RecommendationRequest, user: AuthUser = Depends
     for place in places:
         category = _recommendation_category(place.category)
         activity = activity_by_slug.get(place.slug)
-        if place.slug in dismissed_slugs or category in avoided or place.risk == "avoid" or place.level > 3 or (activity and (activity.is_favorite or activity.visited_at)):
+        if (
+            place.slug in dismissed_slugs
+            or category in avoided
+            or place.risk == "avoid"
+            or place.level > 3
+            or not _recommendation_health_safe(place, payload.health_considerations.model_dump())
+            or (activity and (activity.is_favorite or activity.visited_at))
+        ):
             continue
         score = 0
         reasons = []
@@ -503,6 +526,15 @@ def sync_activity(items: list[ActivitySyncItem], user: AuthUser = Depends(requir
     return None
 
 
+
+
+@app.get("/api/ai/status")
+def get_ai_planner_status():
+    """Expose readiness only; never return provider names, URLs, or credentials."""
+    from ai_planner import DatePlanner
+
+    planner = DatePlanner(_ai_catalogue_request)
+    return {"available": bool(planner.api_key)}
 
 
 class AIDatePlanRequest(BaseModel):

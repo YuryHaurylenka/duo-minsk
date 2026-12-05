@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.auth import AuthUser, require_user, require_match_user
 from app.database import get_db
-from app.main import app
+from app.main import app, _recommendation_health_safe
 from app.models.entities import Couple, CoupleMember, Place
 
 USER_ID = uuid4()
@@ -523,3 +523,17 @@ def test_match_vote_rejects_place_outside_the_session():
     assert response.json()["detail"] == "Место не входит в этот раунд"
     db.execute.assert_called_once()
     db.commit.assert_not_called()
+
+
+
+def test_recommendations_apply_activity_safety_preferences_before_ranking():
+    karting = _recommendation_place("karting", "Картинг", "Активности", "4.9")
+    karting.description = "Скоростная трасса и заезды"
+    climbing = _recommendation_place("climbing", "Скалодром", "Активности", "4.8")
+    climbing.description = "Скалолазание и высота"
+    cafe = _recommendation_place("cafe", "Кофейня", "Кофейни", "4.7")
+
+    assert not _recommendation_health_safe(karting, {"mobility": True})
+    assert not _recommendation_health_safe(climbing, {"heights": True})
+    assert _recommendation_health_safe(karting, {"mobility": False, "heights": False})
+    assert _recommendation_health_safe(cafe, {"mobility": True, "heights": True, "sensory": True})

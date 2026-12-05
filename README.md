@@ -40,6 +40,8 @@ DUO helps couples and friends discover things to do, make decisions together, sa
 
 ## Product preview
 
+The home screen opens directly into Discover—there is no blocking welcome overlay. The interface follows an editorial, photo-led 2026 direction while keeping the catalogue, map, recommendations, events and planner as working product screens. See [`docs/PRODUCT_REDESIGN_SPEC.md`](docs/PRODUCT_REDESIGN_SPEC.md) for the product and quality requirements.
+
 <div align="center">
 
 [**Explore the live application →**](https://minsk-date-ideas.vercel.app)
@@ -113,11 +115,12 @@ A few key routes:
 | GET | `/api/places` | Discover places |
 | GET | `/api/places/{slug}` | Place details |
 | GET | `/api/events` | Local events |
+| GET | `/api/ai/status` | Public AI readiness check (no credentials exposed) |
 | GET | `/api/activity` | User activity |
 | PUT | `/api/activity` | Update activity |
 | GET | `/api/plans` | Saved plans |
 | POST | `/api/plans` | Create a plan |
-| POST | `/api/ai/date-plan` | Generate or conversationally revise an AI itinerary (authenticated) |
+| POST | `/api/ai/date-plan` | Generate or conversationally revise an AI itinerary from verified places and scheduled events (authenticated; requires `DUO_LLM_API_KEY`) |
 
 Authenticated routes require a valid Supabase access token.
 

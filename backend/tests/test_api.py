@@ -594,3 +594,19 @@ def test_match_backend_dependency_switches_to_dedicated_role():
     assert require_match_user(user=user, db=db) is user
     statements = [str(call.args[0]) for call in db.execute.call_args_list]
     assert statements == ["RESET ROLE", "SET LOCAL ROLE duo_match_backend"]
+
+
+
+def test_ai_status_is_public_and_never_exposes_provider_credentials(monkeypatch):
+    monkeypatch.setenv("DUO_LLM_API_KEY", "test-secret-value")
+    response = TestClient(app).get("/api/ai/status")
+    assert response.status_code == 200
+    assert response.json() == {"available": True}
+    assert "test-secret-value" not in response.text
+
+
+def test_ai_status_reports_missing_provider_configuration(monkeypatch):
+    monkeypatch.delenv("DUO_LLM_API_KEY", raising=False)
+    response = TestClient(app).get("/api/ai/status")
+    assert response.status_code == 200
+    assert response.json() == {"available": False}

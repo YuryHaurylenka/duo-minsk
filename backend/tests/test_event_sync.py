@@ -69,3 +69,34 @@ def test_parse_source_ignores_permanent_listings_with_old_start_dates(monkeypatc
     )
 
     assert parsed == []
+
+
+def test_parse_source_classifies_structured_movie_screenings(monkeypatch):
+    event = {
+        "@type": "ScreeningEvent",
+        "name": "A winter film",
+        "startDate": "2026-12-10T19:00:00+03:00",
+        "screeningOf": {"@type": "Movie", "name": "A winter film"},
+        "location": {
+            "@type": "MovieTheater",
+            "name": "Silver Screen в ТРЦ Arena City",
+            "address": {"streetAddress": "пр-т Победителей, 84", "addressLocality": "Минск"},
+        },
+        "offers": {"url": "https://tickets.example/screening/1", "price": "14"},
+    }
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(event)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+
+    parsed = event_sync._parse_source(
+        "hubl-cinema",
+        "https://hubl.by/minsk/kino",
+    )
+
+    assert len(parsed) == 1
+    assert parsed[0]["category"] == "Кино"
+    assert parsed[0]["venue"] == "Silver Screen в ТРЦ Arena City"
+    assert parsed[0]["address"] == "пр-т Победителей, 84, Минск"
+    assert parsed[0]["ticket_url"] == "https://tickets.example/screening/1"

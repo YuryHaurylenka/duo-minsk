@@ -387,3 +387,11 @@
 - [x] Исправлена последовательность live SQL suite: после negative/positive update-isolation проверки голос User A восстанавливается через JWT identity самого User A, затем User F обновляет только собственный голос.
 - [x] Добавлен backend static regression test, который фиксирует смену actor identity и positive update обоих собственных голосов до mutual-match assertion.
 - [!] Это исправление тестовой последовательности, не изменение production RLS policies.
+
+ 
+## Couple self-leave RLS assertion context correction (6 декабря 2026)
+
+- [x] Исправлена проверка сохранности второго участника после self-leave: до выхода SELECT policy разрешает видеть членов пары, но после выхода удаливший себя пользователь больше не имеет такой видимости.
+- [x] Сам DELETE и проверка ROW_COUNT = 1 остаются под ролью authenticated; проверка наличия партнёра перенесена в отдельный assertion под привилегированной тестовой ролью после RESET ROLE.
+- [x] Backend static regression test фиксирует разделение actor-context и privileged postcondition.
+- [!] Это тестовый контекстный баг, а не проблема RLS политики удаления.

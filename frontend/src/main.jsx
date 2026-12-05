@@ -201,7 +201,7 @@ useEffect(()=>{
   const key=ownerId==='guest'?'duoGuestActivity':'duoPersonalActivity:'+ownerId;
   localStorage.setItem(key,JSON.stringify(activity));
  },[activity,profile?.couple,session?.user?.id,activityOwner]);
- useEffect(()=>{if(profile?.couple)return;const key=session?.user?.id?'duoPersonalActivity:'+session.user.id:'duoGuestActivity';localStorage.setItem(key,JSON.stringify(activity))},[activity,profile?.couple,session?.user?.id]);
+ 
  useEffect(()=>{
   if(!session||!profile?.couple?.id){setRealtimeStatus('idle');return}
   const coupleId=profile.couple.id;let cancelled=false,refreshTimer=null;

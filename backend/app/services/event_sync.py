@@ -4,10 +4,14 @@ import json
 import re
 from uuid import uuid4
 from urllib.parse import urljoin, urlparse
+from zoneinfo import ZoneInfo
 import requests
 from bs4 import BeautifulSoup
 from sqlalchemy.dialects.postgresql import insert
 from app.models.entities import DuoEvent
+
+MINSK_TZ = ZoneInfo("Europe/Minsk")
+
 
 SOURCES = {
     "hubl-minsk": ("Hubl Minsk", "https://hubl.by/minsk/afisha", "minsk"),
@@ -67,6 +71,20 @@ def _text(value):
     return str(value or "")
 
 
+
+def _parse_event_datetime(value):
+    """Parse source timestamps; naive Hubl dates are local Minsk wall time."""
+    if value in (None, ""):
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=MINSK_TZ)
+    return parsed
+
+
 def _parse_source(key, url, city_slug="minsk"):
     response = requests.get(url, timeout=20, headers={"User-Agent": "DUO event indexer/1.0"})
     response.raise_for_status()
@@ -81,12 +99,10 @@ def _parse_source(key, url, city_slug="minsk"):
             title, start = _text(event.get("name")), event.get("startDate")
             if not title or not start:
                 continue
-            try:
-                starts_at = datetime.fromisoformat(str(start).replace("Z", "+00:00"))
-            except ValueError:
+            starts_at = _parse_event_datetime(start)
+            if starts_at is None:
                 continue
-            if starts_at.tzinfo is None:
-                starts_at = starts_at.replace(tzinfo=timezone.utc)
+            ends_at = _parse_event_datetime(event.get("endDate"))
             # Some source pages expose permanent attractions as multi-year "events".
             if (datetime.now(timezone.utc) - starts_at.astimezone(timezone.utc)).days > 365:
                 continue
@@ -118,7 +134,7 @@ def _parse_source(key, url, city_slug="minsk"):
                 "source_key": key, "source_url": event_url, "title": title[:500],
                 "description": BeautifulSoup(str(event.get("description") or ""), "html.parser").get_text(" ", strip=True)[:4000],
                 "category": "Кино" if is_movie else (event_type or "Событие"), "venue": venue,
-                "address": str(address)[:500], "starts_at": start, "ends_at": event.get("endDate"),
+                "address": str(address)[:500], "starts_at": starts_at, "ends_at": ends_at,
                 "price_min": price, "price_max": price, "currency": "BYN",
                 "image_url": _image_url(event.get("image"), event_url),
                 "ticket_url": urljoin(event_url, str(offers.get("url"))) if isinstance(offers, dict) and offers.get("url") else None,

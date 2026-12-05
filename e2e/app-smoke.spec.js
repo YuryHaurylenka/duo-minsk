@@ -778,3 +778,29 @@ test('guest planner edits a saved plan and restores the updated version after re
   expect(storedPlans[0].title).toBe('Вечер в Минске — обновлённый');
   expect(storedPlans[0].items.length).toBeGreaterThan(0);
 });
+
+
+test('cinema chain is one catalogue card and exposes all mooon branches in details', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.route('**/api/places*', route => route.fulfill({ json: [
+    ...licensedPlaces,
+    { id: 'mooon-one', slug: 'mooon-minsk-city-mall', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Толстого, 1, ТРК Minsk City Mall', website_url: 'https://mooon.by', level: 1, risk: 'good' },
+    { id: 'mooon-two', slug: 'mooon-dana-mall', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Петра Мстиславца, 11, ТРЦ Dana Mall, 3 этаж', website_url: 'https://mooon.by', level: 1, risk: 'good' },
+    { id: 'mooon-three', slug: 'mooon-palazzo', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Тимирязева, 74А, ТРЦ Palazzo, 3 этаж', website_url: 'https://mooon.by', level: 1, risk: 'good' },
+  ] }));
+  await openCatalogue(page);
+
+  const cards = page.locator('.place-card').filter({ hasText: 'mooon' });
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first().locator('.place-meta')).toContainText('3 адреса');
+  await cards.first().click();
+
+  const dialog = page.getByRole('dialog', { name: 'Окно DUO' });
+  await expect(dialog.getByRole('heading', { name: 'mooon' })).toBeVisible();
+  const branches = dialog.locator('.branch-list a');
+  await expect(branches).toHaveCount(3);
+  await expect(branches.nth(0)).toContainText('Minsk City Mall');
+  await expect(branches.nth(1)).toContainText('Dana Mall');
+  await expect(branches.nth(2)).toContainText('Palazzo');
+  await expect(dialog.locator('.detail-links a[href="https://mooon.by"]')).toBeVisible();
+});

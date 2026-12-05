@@ -32,8 +32,8 @@ function normalizePlaceChainName(value) {
 }
 
 /**
- * Merge multiple address records into one catalog card while retaining every
- * original branch for map pins, details and per-address activity.
+ * Merge branch records into one catalog card without crossing city/category
+ * boundaries. Original branch rows remain available for maps and activity.
  */
 export function groupPlacesByChain(places, isValidRating = value =>
   value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
@@ -42,17 +42,21 @@ export function groupPlacesByChain(places, isValidRating = value =>
 
   for (const place of places || []) {
     const normalizedName = normalizePlaceChainName(place.name);
-    const key = DEFAULT_ALIASES[normalizedName] || normalizedName;
+    const alias = DEFAULT_ALIASES[normalizedName] || normalizedName;
+    const scope = [place.city_slug || '', place.category || ''].join(':');
+    const key = scope + ':' + alias;
     const existing = groups.get(key);
 
     if (!existing) {
       groups.set(key, {
         ...place,
-        name: DISPLAY_NAMES[key] || place.name,
+        name: DISPLAY_NAMES[alias] || place.name,
         branches: [place],
       });
       continue;
     }
+
+    if (place.slug && existing.branches.some(branch => branch.slug === place.slug)) continue;
 
     existing.branches.push(place);
     if (!existing.address && place.address) existing.address = place.address;

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { groupPlacesByChain } from './place-groups.js';
 
 const place = (slug, name, address, extra = {}) => ({
-  slug, name, address, category: 'Кинотеатры', rating: '—', reviews: '—', ...extra,
+  slug, name, address, category: 'Кинотеатры', city_slug: 'minsk',
+  rating: '—', reviews: '—', ...extra,
 });
 
 test('three mooon Minsk cinemas become one catalog card with all addresses', () => {
@@ -12,9 +13,7 @@ test('three mooon Minsk cinemas become one catalog card with all addresses', () 
     place('mooon-dana-mall', 'mooon', 'ул. Петра Мстиславца, 11, ТРЦ Dana Mall, 3 этаж'),
     place('mooon-palazzo', 'mooon', 'ул. Тимирязева, 74А, ТРЦ Palazzo, 3 этаж'),
   ];
-
   const result = groupPlacesByChain(branches);
-
   assert.equal(result.length, 1);
   assert.equal(result[0].name, 'mooon');
   assert.equal(result[0].branches.length, 3);
@@ -28,7 +27,6 @@ test('same cinema brand with different punctuation and case is grouped', () => {
     place('art-titan', 'АртКинотеатр', 'пр-т Дзержинского, 104'),
     place('aurora', 'Аврора', 'ул. Притыцкого, 23'),
   ]);
-
   assert.equal(result.length, 2);
   assert.equal(result.find(item => item.name === 'АртКинотеатр').branches.length, 2);
   assert.equal(result.find(item => item.name === 'Аврора').branches.length, 1);
@@ -36,10 +34,9 @@ test('same cinema brand with different punctuation and case is grouped', () => {
 
 test('chain aliases retain canonical display names and aggregate verified ratings', () => {
   const result = groupPlacesByChain([
-    place('flash-arena', 'Flash Park Arena City', 'Адрес 1'),
-    place('flash-palazzo', 'Flash Park Palazzo', 'Адрес 2', { rating: 4.8, reviews: 120 }),
+    place('flash-arena', 'Flash Park Arena City', 'Адрес 1', { category: 'Активности' }),
+    place('flash-palazzo', 'Flash Park Palazzo', 'Адрес 2', { category: 'Активности', rating: 4.8, reviews: 120 }),
   ]);
-
   assert.equal(result.length, 1);
   assert.equal(result[0].name, 'Flash Park');
   assert.equal(result[0].branches.length, 2);
@@ -53,4 +50,21 @@ test('unrelated venues with distinct names are not merged', () => {
     place('moonlight', 'Moonlight', 'Адрес 2'),
   ]);
   assert.equal(result.length, 2);
+});
+
+test('identical names in different categories or cities are kept separate', () => {
+  const result = groupPlacesByChain([
+    place('cinema-minsk', 'Центральный', 'Адрес 1'),
+    place('cafe-minsk', 'Центральный', 'Адрес 2', { category: 'Кафе' }),
+    place('cinema-grodno', 'Центральный', 'Адрес 3', { city_slug: 'grodno' }),
+  ]);
+  assert.equal(result.length, 3);
+  assert.ok(result.every(item => item.branches.length === 1));
+});
+
+test('duplicate API rows with the same slug do not duplicate branch addresses', () => {
+  const row = place('mooon-one', 'mooon', 'ул. Толстого, 1');
+  const result = groupPlacesByChain([row, { ...row }]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].branches.length, 1);
 });

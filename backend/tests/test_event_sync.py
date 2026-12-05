@@ -205,3 +205,17 @@ def test_parse_source_skips_screenings_with_invalid_start_dates(monkeypatch):
     monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
 
     assert event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino") == []
+
+
+@pytest.mark.parametrize(
+    "event_type",
+    [
+        "https://schema.org/ScreeningEvent",
+        "http://schema.org/ScreeningEvent",
+        "schema:ScreeningEvent",
+        ["https://schema.org/Event", "https://schema.org/ScreeningEvent"],
+    ],
+)
+def test_walk_events_accepts_absolute_and_namespaced_schema_types(event_type):
+    event = {"@type": event_type, "name": "Schema URI screening"}
+    assert list(event_sync._walk_events({"@graph": [event]})) == [event]

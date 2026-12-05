@@ -305,3 +305,6 @@
 - [!] Это unit-проверки совместимости с формами Schema.org; они не подтверждают, что Hubl реально отдаёт такие структуры в HTML.
 - [ ] Получить CI для ветки/PR и проверить backend, frontend и browser smoke.
 - [ ] Сверить реальные HTML/JSON-LD Hubl с тестовыми структурами; до этого live ingestion остаётся неподтверждённым.
+
+
+- [x] Парсер распознаёт `Event` и `ScreeningEvent` в compact, namespaced и absolute URI формах `@type`; добавлены параметризованные тесты.

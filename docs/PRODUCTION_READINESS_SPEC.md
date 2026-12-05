@@ -74,6 +74,7 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] RLS включён на пользовательских и парных данных; есть тесты чтения/изменения чужих записей.
   - [ ] Отдельно проверено, что authenticated не может переприсвоить `personal_place_activity.user_id` или перенести `place_activity.couple_id`; успешный UPDATE в этих attack cases обязан валить тест.
   - [ ] Couple membership DELETE: участник не может удалить строку второго участника из `public.couple_members`; тест допускает только 0 изменённых строк или `insufficient_privilege` и проверяет, что партнёр остался в паре.
+  - [ ] Положительный DELETE-сценарий подтверждает, что пользователь может удалить только собственное членство, ровно одна строка удалена, а второй участник остаётся в паре.
   - [ ] Couple SECURITY DEFINER RPCs (`join_couple`, `set_couple_member_preferences`) находятся в непубличной `private` schema, используют пустой `search_path`, проверяют `auth.uid()`/membership и имеют явные EXECUTE grants; live integration проверяет privileges и `pg_proc` security metadata.
   - [ ] `set_couple_member_preferences` изменяет только JSON-путь текущего `auth.uid()` внутри его пары; live test подтверждает positive path, отказ для чужой пары, сохранность preferences партнёра и отклонение некорректного/слишком большого payload.
   - [ ] Автор общего `duo_date_plans` неизменяем: оба участника могут редактировать план, но `created_by` нельзя подменить; `updated_by` обязан соответствовать текущему пользователю.

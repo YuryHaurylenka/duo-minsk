@@ -343,3 +343,12 @@
 - [x] Проверяется, что `created_by` остаётся User A, а `updated_by` становится User F после успешного UPDATE.
 - [x] Добавлен backend regression test, фиксирующий субъект второго участника, успешное изменение одной строки и обе audit identity.
 - [!] Это расширяет проверку сценария в SQL suite, но не означает, что он уже выполнен на PostgreSQL: live RLS integration остаётся unverified до появления отдельной disposable test DB.
+
+
+## Couple membership DELETE isolation (6 декабря 2026)
+
+- [x] Обнаружен P0-риск для проверки: authenticated имеет прямой SQL DELETE grant на `public.couple_members`, поэтому безопасность полностью зависит от row-level DELETE policy.
+- [x] Добавлен SQL attack case: User A пытается удалить членство User F из Couple A; допустимы только 0 изменённых строк или `insufficient_privilege`.
+- [x] После атаки проверяется, что членство User F всё ещё существует.
+- [x] Добавлен backend regression test, фиксирующий субъект, цель и направление assertion.
+- [!] Это добавляет проверку в integration suite, но не подтверждает реальное поведение policy до запуска на отдельной disposable PostgreSQL/Supabase БД.

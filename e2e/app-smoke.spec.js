@@ -634,3 +634,41 @@ test('email signup redirects confirmation back to the current deployment origin'
   expect(redirectTo, 'confirmation link should return to this Preview/Production origin')
     .toBe(new URL(page.url()).origin);
 });
+
+
+test('guest activity journal keeps favourites, visits, ratings and notes after reload', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.goto('/places');
+  const card = page.locator('.place-card').filter({ hasText: 'Верхний город' }).first();
+  await expect(card).toBeVisible();
+  await card.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Окно DUO' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Хочу посетить' }).click();
+  await dialog.getByRole('button', { name: 'Я уже был здесь' }).click();
+  await dialog.getByRole('button', { name: 'Оценить на 5 из 5' }).click();
+  await dialog.locator('#duo-note').fill('Отличный вид на город, стоит вернуться вечером.');
+  await dialog.getByRole('button', { name: 'Сохранить заметку' }).click();
+
+  await expect.poll(async () => page.evaluate(() => {
+    const rows = JSON.parse(localStorage.getItem('duoGuestActivity') || '[]');
+    return rows.find(row => row.place_slug === 'верхнии-город-и-площадь-свободы') || null;
+  }), { message: 'guest activity should be persisted locally' }).toMatchObject({
+    is_favorite: true,
+    rating: 5,
+    note: 'Отличный вид на город, стоит вернуться вечером.',
+  });
+
+  await page.reload();
+  const restoredCard = page.locator('.place-card').filter({ hasText: 'Верхний город' }).first();
+  await expect(restoredCard.getByRole('button', { name: 'Убрать из избранного' })).toBeVisible();
+
+  const restored = await page.evaluate(() => {
+    const rows = JSON.parse(localStorage.getItem('duoGuestActivity') || '[]');
+    return rows.find(row => row.place_slug === 'верхнии-город-и-площадь-свободы') || null;
+  });
+  expect(restored?.visited_at).toBeTruthy();
+  expect(restored?.rating).toBe(5);
+  expect(restored?.note).toBe('Отличный вид на город, стоит вернуться вечером.');
+});

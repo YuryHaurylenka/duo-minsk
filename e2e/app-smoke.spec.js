@@ -819,10 +819,11 @@ test('mooon branches render as three independent address points on the map', asy
   const results = page.locator('.map-result');
   await expect(results).toHaveCount(3);
   await expect(page.locator('.map-results-head')).toContainText('3 точек');
-  await expect(results.nth(0)).toContainText('Minsk City Mall');
-  await expect(results.nth(1)).toContainText('Dana Mall');
-  await expect(results.nth(2)).toContainText('Palazzo');
-  await expect(page.locator('.leaflet-overlay-pane path.leaflet-interactive')).toHaveCount(3);
+  await expect(page.locator('.map-result-grid')).toContainText('Minsk City Mall');
+  await expect(page.locator('.map-result-grid')).toContainText('Dana Mall');
+  await expect(page.locator('.map-result-grid')).toContainText('Palazzo');
+  // Map uses Leaflet's shared Canvas renderer (preferCanvas=true), not one SVG node per marker.
+  await expect(page.locator('.leaflet-overlay-pane canvas')).toHaveCount(1);
   await expect(page.locator('.map-result-accuracy')).toHaveCount(3);
   await expect(page.locator('.map-result-accuracy').first()).toContainText('Ориентир по адресу');
 });

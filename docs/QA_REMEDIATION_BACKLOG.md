@@ -277,3 +277,11 @@
 - [x] Playwright browser smoke — success; новый сценарий карты mooon входит в suite.
 - [!] Тест выполняется на изолированной API fixture; фактическое наличие трёх филиалов и их координат в подключённой БД не подтверждено.
 - [!] CI не подтверждает получение реальных сеансов из Hubl: для этого нужен parser integration test на сохранённом HTML fixture с подтверждённым происхождением и затем controlled live-source check.
+
+
+## P0: security gap — rate limiting и внешние настройки (5 декабря 2026)
+
+- [!] В backend FastAPI не найден rate-limit middleware/dependency; распределённого backend storage для лимитов нет. In-memory limiter не подходит для serverless и нескольких инстансов.
+- [ ] Спроектировать и добавить distributed rate limiting для чувствительных endpoint-ов: auth-related backend actions, invite/join, Match mutations, AI generation, admin/ingestion. Нужны атомарные окна, корректные 429/Retry-After и тесты на параллельные запросы.
+- [!] В SECURITY.md зафиксировано, что Supabase leaked-password protection была выключена на последней live-проверке 27.11.2026; нужна повторная проверка в Auth Dashboard и включение администратором.
+- [!] В CI #411 backend tests прошли, но шаг live PostgreSQL RLS пропускается при отсутствии DUO_RLS_TEST_DATABASE_URL; это не подтверждает свежий live RLS прогон.

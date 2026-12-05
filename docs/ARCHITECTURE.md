@@ -25,6 +25,7 @@
 - GET /api/cities
 - GET /api/places, GET /api/places/{slug}
 - GET /api/events, GET /api/updates
+- Cinema ingestion: Hubl movie screenings are stored as individual timed venue events; the discovery UI groups matching movie titles into one card with a list of cinema locations and showtimes. Calendar and planner keep the individual screening records.
 - Authenticated: /api/me, /api/couples, /api/couples/join, /api/activity, /api/plans
 
 ## Deployment

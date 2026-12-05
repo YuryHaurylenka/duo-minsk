@@ -335,3 +335,11 @@
 - [x] RLS integration script содержит attack case на попытку заменить автора и проверяет, что исходный `created_by` сохранился.
 - [x] Backend regression test фиксирует trigger, SQLSTATE и сценарий атаки.
 - [!] Миграция не применялась к Primary/Production; live PostgreSQL RLS и trigger execution требуют отдельной disposable Supabase-compatible test DB.
+
+
+## Shared date-plan editor positive-path coverage (6 декабря 2026)
+
+- [x] Добавлен положительный SQL integration case для второго участника пары: User F редактирует общий план Couple A, меняет title и записывает собственный `updated_by`.
+- [x] Проверяется, что `created_by` остаётся User A, а `updated_by` становится User F после успешного UPDATE.
+- [x] Добавлен backend regression test, фиксирующий субъект второго участника, успешное изменение одной строки и обе audit identity.
+- [!] Это расширяет проверку сценария в SQL suite, но не означает, что он уже выполнен на PostgreSQL: live RLS integration остаётся unverified до появления отдельной disposable test DB.

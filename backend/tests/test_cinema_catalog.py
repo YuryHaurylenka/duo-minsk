@@ -28,6 +28,13 @@ def test_multi_location_cinema_chains_are_represented_as_separate_branches():
 
     assert len(by_name["mooon"]) == 3
     assert len(by_name["АртКинотеатр"]) == 2
+    mooon_addresses = {place["addr"] for place in by_name["mooon"]}
+    assert mooon_addresses == {
+        "ул. Толстого, 1, ТРК Minsk City Mall",
+        "ул. Петра Мстиславца, 11, ТРЦ Dana Mall, 3 этаж",
+        "ул. Тимирязева, 74А, ТРЦ Palazzo, 3 этаж",
+    }
+    assert all(place["site"] == "https://mooon.by" for place in by_name["mooon"])
 
 
 def test_new_hubl_venues_are_present_with_unverified_coordinates():

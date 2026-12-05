@@ -73,6 +73,8 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] Авторизация и права доступа проверяются сервером, а не только скрытием кнопок.
 - [ ] RLS включён на пользовательских и парных данных; есть тесты чтения/изменения чужих записей.
   - [ ] Отдельно проверено, что authenticated не может переприсвоить `personal_place_activity.user_id` или перенести `place_activity.couple_id`; успешный UPDATE в этих attack cases обязан валить тест.
+  - [ ] Couple membership DELETE: участник не может удалить строку второго участника из `public.couple_members`; тест допускает только 0 изменённых строк или `insufficient_privilege` и проверяет, что партнёр остался в паре.
+  - [ ] Couple SECURITY DEFINER RPCs (`join_couple`, `set_couple_member_preferences`) находятся в непубличной `private` schema, используют пустой `search_path`, проверяют `auth.uid()`/membership и имеют явные EXECUTE grants; live integration проверяет privileges и `pg_proc` security metadata.
   - [ ] Автор общего `duo_date_plans` неизменяем: оба участника могут редактировать план, но `created_by` нельзя подменить; `updated_by` обязан соответствовать текущему пользователю.
   - [ ] Положительный сценарий проверяет, что второй участник пары может изменить поля общего плана и установить собственный `updated_by`, при этом `created_by` остаётся исходным автором.
 - [ ] Все Supabase migrations и RLS integration scripts проходят PostgreSQL syntax/delimiter validation; отсутствие live DB secret явно считается непроверенным RLS, а не успешной проверкой.

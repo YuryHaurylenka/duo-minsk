@@ -43,3 +43,16 @@ def test_live_rls_suite_checks_privileged_rpc_posture():
     assert "private.set_couple_member_preferences(uuid,jsonb)" in sql
     assert "p.prosecdef IS TRUE" in sql
     assert "p.proconfig @> ARRAY['search_path=\"\"']" in sql
+
+
+def test_member_preferences_rpc_is_user_scoped_and_validated_in_live_suite():
+    sql = RLS_SQL.read_text()
+    scenario = sql.split("-- Member preferences are scoped to the caller", 1)[1]
+    scenario = scenario.split("  SELECT count(*) INTO visible_count FROM public.duo_date_plans;", 1)[0]
+    assert "private.set_couple_member_preferences" in scenario
+    assert "current_setting('duo.test.couple_a')::uuid" in scenario
+    assert "preferences #> ARRAY['members', current_setting('duo.test.user_a')]" in scenario
+    assert "preferences #> ARRAY['members', current_setting('duo.test.user_f')] IS NOT NULL" in scenario
+    assert "current_setting('duo.test.couple_b')::uuid" in scenario
+    assert "EXCEPTION WHEN insufficient_privilege THEN NULL;" in scenario
+    assert "EXCEPTION WHEN invalid_parameter_value THEN NULL;" in scenario

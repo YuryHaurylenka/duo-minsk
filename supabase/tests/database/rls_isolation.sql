@@ -528,6 +528,30 @@ BEGIN
   IF NOT blocked THEN RAISE EXCEPTION 'A third member joined a full couple'; END IF;
 END $$;
 
+-- A member may leave their own couple, but cannot remove the partner.
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_a'), true);
+SELECT set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_a'), 'role', 'authenticated')::text, true);
+DO $test$
+DECLARE affected integer;
+BEGIN
+  DELETE FROM public.couple_members
+  WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+    AND user_id = current_setting('duo.test.user_a')::uuid;
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 1 THEN
+    RAISE EXCEPTION 'A member could not leave their own couple';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.couple_members
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND user_id = current_setting('duo.test.user_f')::uuid
+  ) THEN
+    RAISE EXCEPTION 'Partner membership was removed when the other member left';
+  END IF;
+END $test$;
+
 RESET ROLE;
 SET LOCAL ROLE anon;
 DO $$

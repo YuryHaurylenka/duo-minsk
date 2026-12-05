@@ -100,3 +100,32 @@ def test_parse_source_classifies_structured_movie_screenings(monkeypatch):
     assert parsed[0]["venue"] == "Silver Screen в ТРЦ Arena City"
     assert parsed[0]["address"] == "пр-т Победителей, 84, Минск"
     assert parsed[0]["ticket_url"] == "https://tickets.example/screening/1"
+
+
+def test_sync_events_reports_empty_hubl_screening_feed(monkeypatch):
+    class FakeSession:
+        def __init__(self):
+            self.committed = False
+
+        def execute(self, statement):
+            raise AssertionError("No rows should be upserted for an empty source")
+
+        def commit(self):
+            self.committed = True
+
+    session = FakeSession()
+    monkeypatch.setattr(
+        event_sync,
+        "SOURCES",
+        {"hubl-cinema": ("Hubl cinema", "https://hubl.by/minsk/kino", "minsk")},
+    )
+    monkeypatch.setattr(event_sync, "_parse_source", lambda *args: [])
+
+    result = event_sync.sync_events(session)
+
+    assert result["upserted"] == 0
+    assert result["failures"] == [{
+        "source": "hubl-cinema",
+        "error": "No structured cinema screenings found; verify the live Hubl page format and parser.",
+    }]
+    assert session.committed is True

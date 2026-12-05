@@ -88,7 +88,7 @@ function categoryFor(event: Record<string, unknown>, sourceKey: string): string 
   if (/exhibition|выстав/.test(text)) return "Выставка";
   if (/sport|спорт|матч/.test(text)) return "Спорт";
   if (/quest|квест/.test(text)) return "Квест";
-  if (/screening|movie|кино|фильм/.test(text)) return "Кино";
+  if (sourceKey.includes("cinema") || /screening|movie|кино|фильм/.test(text)) return "Кино";
   if (/lecture|лекц|мастер-класс|workshop/.test(text)) return "Мастер-класс";
   if (sourceKey.includes("concert")) return "Концерт";
   if (sourceKey.includes("culture")) return "Культура";

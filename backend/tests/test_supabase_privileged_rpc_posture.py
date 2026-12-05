@@ -56,3 +56,14 @@ def test_member_preferences_rpc_is_user_scoped_and_validated_in_live_suite():
     assert "current_setting('duo.test.couple_b')::uuid" in scenario
     assert "EXCEPTION WHEN insufficient_privilege THEN NULL;" in scenario
     assert "EXCEPTION WHEN invalid_parameter_value THEN NULL;" in scenario
+
+
+def test_couple_member_can_leave_without_removing_partner_in_live_suite():
+    sql = RLS_SQL.read_text()
+    scenario = sql.split("-- A member may leave their own couple, but cannot remove the partner.", 1)[1]
+    scenario = scenario.split("SET LOCAL ROLE anon;", 1)[0]
+    assert "DELETE FROM public.couple_members" in scenario
+    assert "user_id = current_setting('duo.test.user_a')::uuid" in scenario
+    assert "IF affected <> 1 THEN" in scenario
+    assert "user_id = current_setting('duo.test.user_f')::uuid" in scenario
+    assert "Partner membership was removed when the other member left" in scenario

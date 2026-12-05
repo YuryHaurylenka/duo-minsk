@@ -166,3 +166,110 @@ def test_parse_source_uses_minsk_timezone_for_naive_screening_times(monkeypatch)
     assert len(parsed) == 1
     assert parsed[0]["starts_at"].isoformat() == "2026-12-10T19:30:00+03:00"
     assert parsed[0]["ends_at"].isoformat() == "2026-12-10T21:00:00+03:00"
+
+
+def test_parse_source_finds_screening_event_inside_json_ld_graph(monkeypatch):
+    event = {
+        "@type": ["Event", "ScreeningEvent"],
+        "name": "Graph screening",
+        "startDate": "2026-12-10T19:00:00+03:00",
+        "screeningOf": {"@type": "Movie", "name": "Graph screening"},
+        "location": {"@type": "MovieTheater", "name": "mooon Palazzo"},
+    }
+    payload = {"@context": "https://schema.org", "@graph": [{"@type": "WebPage"}, event]}
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(payload)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+
+    parsed = event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino")
+
+    assert len(parsed) == 1
+    assert parsed[0]["title"] == "Graph screening"
+    assert parsed[0]["venue"] == "mooon Palazzo"
+    assert parsed[0]["category"] == "Кино"
+
+
+def test_parse_source_skips_screenings_with_invalid_start_dates(monkeypatch):
+    event = {
+        "@type": "ScreeningEvent",
+        "name": "Broken date screening",
+        "startDate": "tomorrow at seven",
+        "screeningOf": {"@type": "Movie", "name": "Broken date screening"},
+    }
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(event)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+
+    assert event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino") == []
+
+
+@pytest.mark.parametrize(
+    "event_type",
+    [
+        "https://schema.org/ScreeningEvent",
+        "http://schema.org/ScreeningEvent",
+        "schema:ScreeningEvent",
+        ["https://schema.org/Event", "https://schema.org/ScreeningEvent"],
+    ],
+)
+def test_walk_events_accepts_absolute_and_namespaced_schema_types(event_type):
+    event = {"@type": event_type, "name": "Schema URI screening"}
+    assert list(event_sync._walk_events({"@graph": [event]})) == [event]
+
+
+def test_parse_source_reads_aggregate_offer_price_range_and_currency(monkeypatch):
+    event = {
+        "@type": "ScreeningEvent",
+        "name": "Aggregate offer screening",
+        "startDate": "2026-12-10T19:00:00+03:00",
+        "offers": {
+            "@type": "AggregateOffer",
+            "lowPrice": "10.00",
+            "highPrice": "42.00",
+            "priceCurrency": "BYN",
+            "url": "https://hubl.by/go/123",
+        },
+    }
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(event)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+
+    parsed = event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino")
+
+    assert len(parsed) == 1
+    assert parsed[0]["price_min"] == 10.0
+    assert parsed[0]["price_max"] == 42.0
+    assert parsed[0]["currency"] == "BYN"
+    assert parsed[0]["ticket_url"] == "https://hubl.by/go/123"
+
+
+def test_parse_source_does_not_duplicate_city_in_street_address(monkeypatch):
+    event = {
+        "@type": "ScreeningEvent",
+        "name": "Address normalization screening",
+        "startDate": "2026-12-10T19:00:00+03:00",
+        "location": {
+            "name": "Кинотеатр Мир",
+            "address": {
+                "streetAddress": "ул. Козлова, 4А, Минск, Минская область",
+                "addressLocality": "Минск",
+            },
+        },
+        "offers": {"price": "12.00", "priceCurrency": "BYN"},
+    }
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(event)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+
+    parsed = event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino")
+
+    assert parsed[0]["address"] == "ул. Козлова, 4А, Минск, Минская область"
+    assert parsed[0]["price_min"] == parsed[0]["price_max"] == 12.0

@@ -741,5 +741,3 @@ INSERT INTO public.places (slug,name,category)
 VALUES ('rls-fixture-place','RLS fixture place','test');
 
 COMMIT;
-
-[executed on device: MacBook-Air-Urij.local (2a242882-f416-437f-8140-4f0d167a2840)]

@@ -175,8 +175,23 @@ export async function fetchHublCinemaDetails(sourceUrl: string) {
 
   let snapshot = decodeHtmlAttribute(snapshotMatch[1]);
   const csrf = decodeHtmlAttribute(csrfMatch[1]);
-  const updateUrl = new URL(decodeHtmlAttribute(updateUriMatch[1]), sourceUrl)
-    .toString();
+  const catalogUrl = new URL(sourceUrl);
+  if (catalogUrl.protocol !== "https:" || catalogUrl.hostname !== "hubl.by") {
+    throw new Error("Hubl cinema catalog URL must use HTTPS on hubl.by.");
+  }
+  const updateUrlObject = new URL(
+    decodeHtmlAttribute(updateUriMatch[1]),
+    sourceUrl,
+  );
+  if (
+    updateUrlObject.protocol !== "https:" ||
+    updateUrlObject.origin !== catalogUrl.origin
+  ) {
+    throw new Error(
+      "Hubl Livewire endpoint must use the same HTTPS origin as the cinema catalog.",
+    );
+  }
+  const updateUrl = updateUrlObject.toString();
   let snapshotData = JSON.parse(snapshot).data as Record<string, unknown>;
   let perPage = Number(snapshotData.perPage ?? 12);
   const reportedTotal = Number(snapshotData.total ?? 0);
@@ -200,6 +215,7 @@ export async function fetchHublCinemaDetails(sourceUrl: string) {
     try {
       const response = await fetch(updateUrl, {
         method: "POST",
+        redirect: "error",
         headers: {
           "User-Agent": userAgent,
           Accept: "*/*",

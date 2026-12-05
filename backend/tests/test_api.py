@@ -610,3 +610,56 @@ def test_ai_status_reports_missing_provider_configuration(monkeypatch):
     response = TestClient(app).get("/api/ai/status")
     assert response.status_code == 200
     assert response.json() == {"available": False}
+
+
+@pytest.mark.parametrize(
+    ("claim_overrides", "signing_secret"),
+    [
+        ({"iss": "https://attacker.example/auth/v1"}, "ci-auth-secret"),
+        ({"aud": "anon"}, "ci-auth-secret"),
+        ({"exp": datetime(2020, 1, 1, tzinfo=timezone.utc)}, "ci-auth-secret"),
+        ({}, "wrong-signing-secret"),
+    ],
+    ids=["wrong-issuer", "wrong-audience", "expired-token", "invalid-signature"],
+)
+def test_supabase_auth_rejects_invalid_jwt_claims_and_signatures(
+    db, monkeypatch, claim_overrides, signing_secret
+):
+    import jwt
+    from datetime import timedelta
+    from fastapi import HTTPException
+    from fastapi.security import HTTPAuthorizationCredentials
+    import app.auth as auth_module
+
+    secret = "ci-auth-secret"
+    issuer = "https://example.supabase.co/auth/v1"
+    monkeypatch.setattr(
+        auth_module,
+        "get_settings",
+        lambda: SimpleNamespace(
+            supabase_url="https://example.supabase.co",
+            supabase_jwt_secret=secret,
+        ),
+    )
+    payload = {
+        "sub": str(USER_ID),
+        "email": "test@example.com",
+        "role": "authenticated",
+        "aud": "authenticated",
+        "iss": issuer,
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+    }
+    payload.update(claim_overrides)
+    token = jwt.encode(payload, signing_secret, algorithm="HS256")
+
+    with pytest.raises(HTTPException) as error:
+        get_current_user(
+            credentials=HTTPAuthorizationCredentials(
+                scheme="Bearer", credentials=token
+            ),
+            db=db,
+        )
+
+    assert error.value.status_code == 401
+    assert error.value.detail == "Недействительная или истёкшая сессия"
+    db.execute.assert_not_called()

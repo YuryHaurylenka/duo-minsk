@@ -5,7 +5,7 @@ The production interface is a React 19 single-page app built with Vite.
 ## Stack
 
 - React 19 + Vite
-- Framer Motion for page and card transitions
+- Framer Motion for page transitions; CSS-first microinteractions for the visual system
 - Recharts for couple analytics
 - Lucide icons
 - Supabase Auth and Realtime
@@ -34,7 +34,7 @@ Every push and pull request targeting `main` runs three independent checks:
 
 PostgreSQL RLS isolation tests run when the optional `DUO_RLS_TEST_DATABASE_URL` GitHub secret is configured. The frontend build and browser smoke jobs do not need production credentials.
 
-## Current interface areas
+## Visual system (2026)\n\nThe current art direction uses warm paper, deep forest navigation, a vermilion accent, Manrope interface typography and DM Serif Display editorial headlines. Motion is CSS-first and respects reduced-motion preferences. See [the redesign brief](PRODUCT_REDESIGN_SPEC.md).\n\n## Current interface areas
 
 - Discovery: curated categories, city updates, events and place cards
 - Date planner: date, mood, couple budget and event-aware suggestions

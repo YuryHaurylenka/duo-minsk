@@ -237,6 +237,27 @@ for (const route of routes) {
   });
 }
 
+test('primary screens do not overflow across the release viewport matrix', async ({ page }) => {
+  await mockCatalogApi(page);
+
+  for (const route of routes) {
+    await page.goto(route, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#root')).toBeVisible();
+
+    for (const width of [320, 390, 768, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+      }));
+      expect(
+        dimensions.document,
+        `${route} should not overflow horizontally at ${width}px`,
+      ).toBeLessThanOrEqual(dimensions.viewport + 1);
+    }
+  }
+});
+
 test('planner controls and AI prompt stay inside narrow mobile viewports', async ({ page }) => {
   await mockCatalogApi(page);
   await page.goto('/planner');
@@ -540,4 +561,38 @@ test('detail dialogs support Escape and keep keyboard focus inside', async ({ pa
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+});
+
+
+test('email signup redirects confirmation back to the current deployment origin', async ({ page }) => {
+  await mockCatalogApi(page);
+  let redirectTo = null;
+  await page.route('**/auth/v1/signup**', async route => {
+    redirectTo = new URL(route.request().url()).searchParams.get('redirect_to');
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      json: {
+        id: 'signup-user',
+        aud: 'authenticated',
+        role: 'authenticated',
+        email: 'new-user@example.test',
+        confirmation_sent_at: new Date().toISOString(),
+        app_metadata: { provider: 'email', providers: ['email'] },
+        user_metadata: {},
+        identities: [],
+      },
+    });
+  });
+
+  await page.goto('/');
+  await page.locator('.user-mini').click();
+  await page.getByRole('button', { name: 'Регистрация' }).click();
+  await page.getByPlaceholder('you@example.com').fill('new-user@example.test');
+  await page.getByPlaceholder('Не менее 8 символов').fill('valid-password-123');
+  await page.getByRole('button', { name: /Создать аккаунт/ }).click();
+
+  await expect(page.getByText(/Письмо отправлено/)).toBeVisible();
+  expect(redirectTo, 'confirmation link should return to this Preview/Production origin')
+    .toBe(new URL(page.url()).origin);
 });

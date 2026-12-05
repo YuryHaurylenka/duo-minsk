@@ -1,38 +1,130 @@
-# DUO — Product & Frontend Redesign Specification (2026)
+# DUO — Product Design & Experience Brief / Art Direction 03
 
-## Goal
-Turn DUO into a polished, fast, useful Minsk discovery product for couples and solo users. The first screen must immediately be the working product, not a blocking welcome modal. Visual quality must feel editorial and premium without sacrificing clarity, accessibility, mobile performance, or real data.
+**Статус:** обязательное ТЗ для полного визуального обновления.  
+**Продукт:** городской гид по Минску, места, события, совместные планы и история впечатлений.  
+**План релиза:** только Preview до проверки; Production не менять автоматически.
 
-## Product principles
-1. **Utility first:** opening `/` lands directly on Discover. No intro gate, mandatory dismissal, sessionStorage dependency, or heavy full-screen welcome overlay.
-2. **Real information only:** venues, events, ratings, prices, availability, addresses, photos and recommendations must originate from the DUO API/catalogue or be clearly marked as estimates. Never invent business facts.
-3. **One obvious action per context:** reduce competing CTAs, keep labels explicit, remove decorative/inert controls, and make every visible action work.
-4. **Recommendations earn trust:** combine saved interests, exclusions, safety preferences, visited/favourite/rating signals and available catalogue quality; explain why a result appears. Empty states must provide a useful next step.
-5. **AI is optional and safe:** authenticated, bounded tool-calling; catalogue-grounded venues and date-verified events; explicit constraints for date, time, duration, party size, budget and exclusions; preserve existing plans on failed revisions. No key means the AI action is visibly disabled with a clear configuration hint, never fake output.
-6. **No silent data loss:** saving, edits, favourites, notes, and history must show explicit success/failure states and preserve user input on errors.
+## 1. Диагноз предыдущих итераций
+Предыдущие визуальные изменения были некорректны: новые правила использовали селекторы, не соответствующие реальной React-разметке. Поэтому старые тёмно-зелёные поверхности, лаймовые акценты и прежняя композиция продолжали отображаться. Запрещено добавлять очередной набор случайных CSS override без сверки с фактическими className. Каждый селектор должен соответствовать реальному элементу. Устаревшие конфликтующие слои нужно постепенно удалять, а не наслаивать.
 
-## 2026 visual direction
-- Art direction: cinematic city guide / independent culture magazine; near-black pine and deep olive surfaces, restrained acid-lime accent, warm ivory text, subtle muted sage; use real venue/city photography as the colour source.
-- Typography: strong display scale, tighter tracking, clear contrast between editorial headings and compact metadata.
-- Layout: generous breathing room, asymmetric hero, concise bento-like utility blocks, clear section hierarchy, consistent card rhythm. Avoid nested boxes and excessive borders.
-- Motion: short, purposeful transitions for route changes, hover/focus feedback, recommendation loading and state changes. No blocking loader, scroll hijacking, heavy WebGL, autoplay sound, or animations that hide content. Respect `prefers-reduced-motion`.
-- Responsive: 320px, 360px, 390px, 768px, 1024px, 1280px and 1440px. No horizontal overflow, clipped controls, unreadable metadata, or inaccessible touch targets.
-- Performance: lazy-load below-fold photography, reserve image aspect ratios, avoid duplicate hero downloads, keep the initial route interactive quickly, split heavy map/chart code where practical.
+## 2. Исследование и ориентиры на 5 декабря 2026
+- Igloo Inc — Webby 2026, Best Visual Design — Aesthetic: эмоциональная визуальная подача и выразительный art direction.
+- FOLLOW.ART — Webby 2026, Best Visual Design — Function: визуальный язык помогает функциональному взаимодействию.
+- Продуктовые ориентиры качества — Stripe и Linear: типографическая дисциплина, ясная иерархия, предсказуемые состояния и скорость.
+Источники:
+- https://winners.webbyawards.com/winners/websites-and-mobile-sites/features-design/best-visual-design-aesthetic
+- https://winners.webbyawards.com/winners/websites-and-mobile-sites/features-design/best-visual-design-function
+- https://www.synqro.co/blog/best-websites
+Не копировать чужие страницы пиксель-в-пиксель. Перенести принципы: выразительная типографика, контраст, фото как носитель эмоции, уверенная сетка, направленное движение и мгновенно понятные действия.
 
-## Core screens
-- Discover: direct landing, fast search, meaningful catalogue metrics, personalised recommendations with reasons, mood shortcuts, upcoming events and a compact venue selection.
-- Catalogue: search, categories, filters, sorting, favourites and usable empty states.
-- Planner: deterministic planner always available; AI mode gated by authentication/configuration; event stops retain exact time and ticket details; clear constraints and revision workflow.
-- Map/events/profile/history/notes/match: retain existing capabilities; fix visual and interaction regressions rather than deleting product value.
+## 3. Новая арт-дирекция DUO
+**Концепция: City culture / discover your next moment.** DUO должен ощущаться как независимый городской журнал, соединённый с качественным продуктом для планирования досуга, а не как generic SaaS dashboard.
 
-## Reliability and quality gates
-- Backend: schema validation, bounded tool calls/timeouts, upstream error mapping, exact catalogue/event grounding, local-date/timezone validation, safe URL handling, and authorization tests.
-- Frontend: unit tests plus Playwright smoke tests on desktop and mobile; check no page errors, no horizontal overflow, key routes render, controls work, and loading/error/empty states are legible.
-- Release: preview first; compare tested commit with `main`; inspect Production state and runtime errors. Do not merge or promote Production without explicit release approval.
+### Цветовая система
+- Canvas #F4F5F8; поверхности #FFFFFF.
+- Ink #151A2D; основной текст #20263A.
+- Primary #635BFF; hover #5149E8.
+- Вторичный акцент #FF765E — только события и отдельные маркеры.
+- Positive #27A77B; границы #E4E6ED; вторичный текст #737B90.
+- Полностью убрать старую тёмно-зелёную тему и лайм как primary, бежево-терракотовую editorial-палитру, серо-зелёные тексты.
+- Семантические статусы использовать только по назначению, а не как декор.
 
-## Current implementation focus
-1. Remove blocking welcome overlay and use Discover as the landing page.
-2. Apply one coherent visual system to navigation, hero, search, cards, planner and responsive layouts.
-3. Verify recommendation data flow and all primary actions.
-4. Finish event-aware AI itinerary grounding and regression tests.
-5. Run full backend/frontend/browser checks and publish a Preview for review.
+### Типографика
+- Display: Space Grotesk 600–700.
+- Body/UI: DM Sans 400–600.
+- Заголовки плотные, с умеренным отрицательным tracking, без чрезмерно узких строк.
+- Не использовать декоративный serif и не смешивать больше двух семейств.
+- Не уменьшать подписи до нечитаемых 8 px.
+
+### Форма
+- Карточки 14–18 px radius, тонкая граница, едва заметная тень.
+- Кнопки 10–13 px radius, один primary на блок; вторичные outline/quiet.
+- Поля светлые, с чётким focus ring.
+- Не использовать glassmorphism повсюду. Blur разрешён только у sticky header и редких плавающих элементов.
+- Не обводить каждый текстовый блок отдельной карточкой.
+
+## 4. Информационная архитектура и layout
+
+### Общая оболочка
+- Desktop: фиксированная тёмная навигация около 232 px, контент на светлом canvas.
+- Sidebar компактная, контрастная; активный пункт заметен, но не кислотный.
+- Topbar светлая полупрозрачная: breadcrumb, город, профиль.
+- Контентная ширина 1280–1540 px; вертикальный ритм 8/12/16/24/32/48 px.
+- Не зажимать контент в узкую колонку и не растягивать его на весь ultrawide.
+
+### Главная / Discovery
+Порядок: 1) hero с ясным сообщением и двумя действиями; 2) фотография городского досуга; 3) до четырёх категорий быстрого старта; 4) поиск; 5) полезные метрики/переходы; 6) персональные рекомендации; 7) подборки мест и события; 8) городские обновления.
+- Desktop hero — две сбалансированные колонки; текст и визуал примерно 50/50.
+- Заголовок 64–86 px, максимум три строки.
+- Hero не должен занимать весь экран и отодвигать полезные действия ниже fold.
+- Mobile: текст и CTA, затем фото, категории и поиск.
+- Фото — реальные изображения мест с корректной атрибуцией; не выдавать категорийный placeholder за фотографию заведения.
+
+### Каталог
+- Поиск и фильтры — первая строка.
+- 3 колонки desktop, 2 tablet, 1 mobile.
+- Карточка: фото, категория, название, короткое описание, рейтинг/стоимость/район, ясное действие.
+- Не допускать одинаковой высоты за счёт пустых описаний и искусственных блоков.
+
+### Карта
+- Самостоятельный полноценный экран.
+- Desktop: карта занимает основную площадь, результаты и фильтры — боковую колонку.
+- Mobile: фильтры/результаты через компактную панель; карта не перекрывает навигацию.
+- Категории и совпадения DUO различаются маркерами с легендой.
+- Не выдумывать координаты и места.
+
+### Планировщик
+- Две колонки desktop: параметры слева, результат/маршрут справа.
+- Mobile — вертикальный поток.
+- Поля, переключатели, бюджет и время имеют единые состояния.
+- Сводка маршрута визуально отделена от формы, но в общей системе.
+
+### Профиль, история, избранное, календарь
+- Единая визуальная система с каталогом.
+- Пустые состояния предлагают следующий осмысленный шаг.
+- Аналитика только на реальных данных, без fake-метрик.
+- История и заметки сканируются с первого взгляда; даты и статусы ясны.
+
+### Модальные окна
+- 470 px стандарт, 680 px сложные.
+- Ясный заголовок, заметный close, скролл внутри окна.
+- Не использовать тяжёлый blur и непрозрачный оверлей, скрывающий контекст.
+
+## 5. Motion system
+- Карточки: translateY(-3/-4px), мягкая тень, 220–280 ms.
+- Кнопки: 180–220 ms, лёгкое изменение оттенка и подъём 1–2 px.
+- Навигация: короткая смена фона/цвета без пружинных эффектов.
+- Появление секций: opacity + translateY(10–14px), 450–600 ms, небольшой stagger.
+- Hero floating labels: небольшая амплитуда, 6–8 секунд, максимум две одновременно.
+- Dialog: fade + scale 0.98 → 1, 180–240 ms.
+- Не использовать бесконечные вращения, мигания и параллакс всего экрана.
+- CSS transitions/keyframes — основной способ. Framer Motion уже есть: использовать для реальных переходов страниц/сложных интеракций, не добавлять второй motion runtime.
+- Не добавлять GSAP/WebGL/Three.js/canvas ради декора.
+- Обязательно prefers-reduced-motion.
+
+## 6. Производительность и доступность
+- Никаких новых runtime-зависимостей ради анимаций.
+- Изображения с корректными размерами, lazy loading ниже fold, без layout shift.
+- Максимум два семейства шрифтов, только нужные веса, preconnect.
+- Цели Lighthouse mobile: Performance >= 85, Accessibility >= 95, CLS < 0.1.
+- WCAG AA для обычного текста; видимый keyboard focus; touch targets около 44 px.
+- Reduced motion отключает необязательные движения.
+
+## 7. Технические ограничения
+- Не ломать FastAPI, Supabase Auth/Realtime, маршрутизацию, избранное, историю, календарь и API.
+- Не заменять реальные данные mock-данными и не скрывать функции ради скриншота.
+- CSS сверять с реальными React className.
+- При изменении структуры синхронно обновлять компонент, CSS и тест.
+- Не накапливать конфликтующие override-слои.
+
+## 8. Критерии приёмки
+- Нет старых зелёных/лаймовых элементов, кроме семантически нужных статусов.
+- Единые палитра, типографика, радиусы, тени и focus states на всех экранах.
+- Главная выглядит как качественный продукт, а не шаблонный SaaS dashboard.
+- Нет случайных пустот, наложений, несоразмерных заголовков и микроскопического текста.
+- Поиск, фильтры, переходы, избранное, карта, планировщик, auth и календарь работают.
+- Нет dead UI и горизонтального скролла на mobile.
+- Проверить desktop 1440 px, tablet 900 px, mobile 390 и 320 px.
+- Проверить Discovery, Catalog, Map, Planner, Favorites, Profile, Calendar, Modal, Auth.
+- Запустить npm run build, frontend unit tests, backend pytest и Playwright smoke tests.
+- PR #69 не объединять до успешных проверок и визуального просмотра Preview.

@@ -381,3 +381,9 @@
 - [x] На изолированном PostgreSQL 17.12 контейнере применена фактическая migration `20261121173259_validate_couple_member_preferences.sql` поверх минимального mock Auth/table schema; проверены успешная запись собственного preferences, отказ для чужой пары, сохранность partner JSON и отклонение 8 interests с SQLSTATE `22023`; транзакция завершена `ROLLBACK`.
 - [x] На том же изолированном контейнере применена фактическая migration `20261206000100_prevent_plan_creator_reassignment.sql`; проверено, что второй участник может изменить title/`updated_by`, а попытка изменить `created_by` завершается `42501`; тестовые данные откачены.
 - [!] Это локальные runtime probes тел функций/триггера на минимальной схеме, а не полное доказательство Supabase RLS, ролей и Auth integration. Полный suite остаётся заблокирован отсутствием воспроизводимого начального schema baseline.
+
+## Match mutual-vote RLS fixture correction (6 декабря 2026)
+
+- [x] Исправлена последовательность live SQL suite: после negative/positive update-isolation проверки голос User A восстанавливается через JWT identity самого User A, затем User F обновляет только собственный голос.
+- [x] Добавлен backend static regression test, который фиксирует смену actor identity и positive update обоих собственных голосов до mutual-match assertion.
+- [!] Это исправление тестовой последовательности, не изменение production RLS policies.

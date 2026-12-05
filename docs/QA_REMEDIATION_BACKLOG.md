@@ -7,9 +7,13 @@
 
 ## Последнее подтверждение CI и auth audit (5 декабря 2026)
 
+- [x] CI `#357` для commit `45bb752`: backend tests, frontend unit tests, `npm audit`, production build и browser smoke прошли; Playwright `21 passed`.
+- [x] Исправление analytics overflow подтверждено повторным viewport matrix: `/analytics` больше не расширяет страницу на 1440px.
+- [x] Password recovery mock E2E прошёл: endpoint `/auth/v1/recover` получает email, redirect ведёт на origin deployment, ответ не раскрывает существование аккаунта.
+
 - [!] CI `#354` для docs-only commit `b5408cb` выявил дополнительный реальный overflow: `/analytics` при viewport `1440px` расширял document до `1513px` (19 browser tests passed, 1 failed). Backend и frontend build/unit/audit прошли.
-- [x] Исправлены потенциальные intrinsic-width причины в analytics grid: `min-width: 0`, `minmax(0, …)` для колонок и согласованные responsive breakpoints. E2E диагностика теперь выводит конкретные элементы, выходящие за viewport. Подтверждение исправления ожидается новым CI.
-- [x] Добавлен password recovery UI: запрос письма с `redirectTo` на текущий deployment origin, generic response без раскрытия существования аккаунта, обработка `PASSWORD_RECOVERY` и установка нового пароля через Supabase `updateUser`. Добавлен Playwright тест на recover endpoint; выполнение ожидает CI `#356`.
+- [x] Исправлены потенциальные intrinsic-width причины в analytics grid: `min-width: 0`, `minmax(0, …)` для колонок и согласованные responsive breakpoints. E2E диагностика теперь выводит конкретные элементы, выходящие за viewport. CI `#357` подтвердил исправление: viewport matrix и password recovery mock E2E прошли; всего `21 passed`.
+- [x] Добавлен password recovery UI: запрос письма с `redirectTo` на текущий deployment origin, generic response без раскрытия существования аккаунта, обработка `PASSWORD_RECOVERY` и установка нового пароля через Supabase `updateUser`. Добавлен Playwright тест на recover endpoint; CI `#357` подтвердил сценарий (`21 passed`).
 
 - [x] CI run `#346` для `6b9b9cd`: backend `135 passed`; frontend unit tests, `npm audit` и production build прошли; Playwright browser smoke — `20 passed`.
 - [x] CI run `#353` для `534d4bb`: backend `135 passed`, frontend unit tests/audit/production build прошли, Playwright browser smoke — `20 passed`; Preview deployment `dpl_9xHfHpr8dxyTmRanwcsL34aMUXjQ` — READY.

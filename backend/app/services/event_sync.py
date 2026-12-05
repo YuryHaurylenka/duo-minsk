@@ -21,10 +21,21 @@ SOURCES = {
 }
 
 
+def _is_event_type(value):
+    """Match compact, namespaced, and absolute Schema.org event type names."""
+    values = value if isinstance(value, list) else [value]
+    for item in values:
+        if not isinstance(item, str):
+            continue
+        normalized = item.rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+        if normalized in {"Event", "ScreeningEvent"}:
+            return True
+    return False
+
+
 def _walk_events(node):
     if isinstance(node, dict):
-        typ = node.get("@type")
-        if typ in ("Event", "ScreeningEvent") or isinstance(typ, list) and any(item in {"Event", "ScreeningEvent"} for item in typ):
+        if _is_event_type(node.get("@type")):
             yield node
         for value in node.values():
             yield from _walk_events(value)

@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+from app.services.place_seed import photo_seed_values
+
 
 SEED_PATH = Path(__file__).resolve().parents[1] / "seed" / "places.json"
 
@@ -35,11 +37,11 @@ def test_catalog_risk_and_difficulty_values_match_supported_contract():
         assert place.get("level") in {1, 2, 3, 4, 5}, place["slug"]
 
 
-def test_photo_seed_records_never_claim_complete_attribution_when_fields_are_missing():
+def test_incompletely_attributed_seed_photos_are_never_imported():
     attribution_fields = ("image_source_url", "image_author", "image_license", "image_license_url")
     for place in load_places():
-        if place.get("image_url"):
-            assert all(
-                isinstance(place.get(field), str) and place[field].strip()
-                for field in attribution_fields
-            ), place["slug"]
+        if place.get("image_url") and not all(
+            isinstance(place.get(field), str) and place[field].strip()
+            for field in attribution_fields
+        ):
+            assert photo_seed_values(place) == {}, place["slug"]

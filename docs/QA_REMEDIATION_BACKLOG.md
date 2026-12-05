@@ -326,3 +326,12 @@
 - [x] Для couple activity используется Couple C без activity fixture, в которой User A не состоит, чтобы конфликт уникальности не маскировал отсутствие RLS.
 - [x] Добавлены два backend regression tests, фиксирующие направление assertions и тестовые цели.
 - [!] Это исправляет логику SQL-проверок, но live execution на Supabase-compatible PostgreSQL по-прежнему не подтверждён: нет отдельной тестовой БД и `DUO_RLS_TEST_DATABASE_URL`.
+
+
+## Shared date-plan creator integrity (6 декабря 2026)
+
+- [x] Статический аудит выявил, что RLS policy для UPDATE проверяла couple membership и `updated_by`, но не защищала `created_by` от подмены.
+- [x] Добавлена миграция `20261206000100_prevent_plan_creator_reassignment.sql`: BEFORE UPDATE trigger запрещает менять автора плана с SQLSTATE `42501`; оба участника по-прежнему могут редактировать остальные поля и указывать собственного `updated_by`.
+- [x] RLS integration script содержит attack case на попытку заменить автора и проверяет, что исходный `created_by` сохранился.
+- [x] Backend regression test фиксирует trigger, SQLSTATE и сценарий атаки.
+- [!] Миграция не применялась к Primary/Production; live PostgreSQL RLS и trigger execution требуют отдельной disposable Supabase-compatible test DB.

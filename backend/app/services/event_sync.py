@@ -132,6 +132,12 @@ def sync_events(db):
     for key, (_, url, city_slug) in SOURCES.items():
         try:
             items = _parse_source(key, url, city_slug)
+            if key == "hubl-cinema" and not items:
+                failures.append({
+                    "source": key,
+                    "error": "No structured cinema screenings found; verify the live Hubl page format and parser.",
+                })
+                continue
             for item in items:
                 stmt = insert(DuoEvent).values(id=uuid4(), **item, created_at=datetime.now(timezone.utc), updated_at=datetime.now(timezone.utc)).on_conflict_do_update(
                     constraint="duo_events_source_key_source_url_key",

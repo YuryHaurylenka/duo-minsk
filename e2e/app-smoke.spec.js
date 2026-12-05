@@ -674,6 +674,43 @@ test('guest activity journal keeps favourites, visits, ratings and notes after r
 });
 
 
+
+test('calendar shows a saved guest plan, returns to today and deletes it permanently', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.addInitScript(() => {
+    const today = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    localStorage.setItem('duoGuestPlans', JSON.stringify([{
+      id: 'calendar-plan-fixture',
+      title: 'Проверка календаря DUO',
+      plan_date: today,
+      budget: '80',
+      items: [{ title: 'Верхний город', place_slug: 'верхнии-город-и-площадь-свободы' }],
+    }]));
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Календарь' }).click();
+  const calendar = page.locator('.duo-calendar');
+  await expect(calendar).toBeVisible();
+  const entry = calendar.locator('.calendar-entry').filter({ hasText: 'Проверка календаря DUO' });
+  await expect(entry).toBeVisible();
+
+  await calendar.getByRole('button', { name: 'Предыдущий месяц' }).click();
+  await calendar.getByRole('button', { name: 'Сегодня' }).click();
+  await expect(calendar.locator('.calendar-entry').filter({ hasText: 'Проверка календаря DUO' })).toBeVisible();
+
+  page.once('dialog', dialog => dialog.accept());
+  await calendar.getByRole('button', { name: 'Удалить план' }).click();
+  await expect(calendar.getByText('Пока свободно')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('duoGuestPlans') || '[]')))
+    .toEqual([]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Календарь' }).click();
+  await expect(page.locator('.duo-calendar').getByText('Пока свободно')).toBeVisible();
+});
+
 test('guest planner edits a saved plan and restores the updated version after reload', async ({ page }) => {
   await mockCatalogApi(page);
   await page.goto('/planner');

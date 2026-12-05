@@ -164,7 +164,7 @@ for (const place of licensedPlaces) {
 
 async function mockCatalogApi(page) {
   await page.route('**/api/cities*', route => route.fulfill({ json: [{ slug: 'minsk', name_localized: 'Минск', timezone: 'Europe/Minsk' }] }));
-  await page.route('**/api/places*', route => route.fulfill({ json: licensedPlaces }));
+  await page.route('**/api/places*', route => route.fulfill({ json: licensedPlaces.map(place => ({ level: 1, risk: 'good', ...place })) }));
   await page.route('**/api/events*', route => route.fulfill({ json: [] }));
   await page.route('**/api/updates*', route => route.fulfill({ json: [] }));
   await page.route('**/api/ai/status', route => route.fulfill({ json: { available: false } }));
@@ -716,6 +716,7 @@ test('editing a plan from the calendar opens the planner editor and persists cha
 test('calendar shows a saved guest plan, returns to today and deletes it permanently', async ({ page }) => {
   await mockCatalogApi(page);
   await page.addInitScript(() => {
+    if (sessionStorage.getItem('duo-calendar-fixture-seeded')) return;
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Europe/Minsk', year: 'numeric', month: '2-digit', day: '2-digit',
     }).format(new Date());
@@ -726,6 +727,7 @@ test('calendar shows a saved guest plan, returns to today and deletes it permane
       budget: '80',
       items: [{ title: 'Верхний город', place_slug: 'верхнии-город-и-площадь-свободы' }],
     }]));
+    sessionStorage.setItem('duo-calendar-fixture-seeded', '1');
   });
 
   await page.goto('/');

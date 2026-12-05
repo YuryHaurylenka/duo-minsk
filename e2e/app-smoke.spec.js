@@ -581,6 +581,27 @@ test('detail dialogs support Escape and keep keyboard focus inside', async ({ pa
 });
 
 
+test('password recovery sends a deployment-scoped reset link without revealing account existence', async ({ page }) => {
+  await mockCatalogApi(page);
+  let redirectTo = null;
+  let recoveryEmail = null;
+  await page.route('**/auth/v1/recover**', async route => {
+    const request = route.request();
+    redirectTo = new URL(request.url()).searchParams.get('redirect_to');
+    recoveryEmail = request.postDataJSON()?.email;
+    await route.fulfill({ status: 200, contentType: 'application/json', json: {} });
+  });
+
+  await page.goto('/');
+  await page.locator('.user-mini').click();
+  await page.getByPlaceholder('you@example.com').fill('restore-user@example.test');
+  await page.getByRole('button', { name: 'Забыли пароль?' }).click();
+
+  await expect(page.getByText(/Если аккаунт существует, письмо для восстановления отправлено/)).toBeVisible();
+  expect(recoveryEmail).toBe('restore-user@example.test');
+  expect(redirectTo).toBe(new URL(page.url()).origin);
+});
+
 test('email signup redirects confirmation back to the current deployment origin', async ({ page }) => {
   await mockCatalogApi(page);
   let redirectTo = null;

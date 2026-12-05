@@ -10,7 +10,7 @@ def test_member_preferences_security_definer_is_hardened():
     migration = (MIGRATIONS / "20261121173259_validate_couple_member_preferences.sql").read_text()
     assert "SECURITY DEFINER" in migration
     assert "SET search_path = ''" in migration
-    assert "requesting_user := (SELECT auth.uid())" in migration
+    assert "requesting_user uuid := (SELECT auth.uid())" in migration
     assert "user_id = requesting_user" in migration
     assert "REVOKE ALL ON FUNCTION private.set_couple_member_preferences(uuid, jsonb) FROM PUBLIC, anon" in migration
     assert "GRANT EXECUTE ON FUNCTION private.set_couple_member_preferences(uuid, jsonb) TO authenticated" in migration

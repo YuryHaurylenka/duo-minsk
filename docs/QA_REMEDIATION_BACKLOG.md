@@ -360,3 +360,11 @@
 - [x] В live RLS suite добавлены проверки `has_function_privilege`, `pg_proc.prosecdef` и пустого `search_path` для privileged RPCs.
 - [x] Добавлены backend static regression tests для миграций, role grants и runtime role switching.
 - [!] Это статические и SQL integration assertions; фактическое исполнение на disposable Supabase PostgreSQL остаётся непроверенным до восстановления полного test baseline.
+
+## Couple member-preferences RPC isolation (6 декабря 2026)
+
+- [x] Добавлен live SQL positive path: участник сохраняет только собственный preferences JSON под `preferences.members[auth.uid()]`.
+- [x] Проверяется, что запись не создаёт/не перезаписывает preferences второго участника.
+- [x] Добавлены negative cases: нельзя изменить preferences чужой пары; payload с более чем 7 interests отклоняется SQLSTATE `22023`.
+- [x] Добавлен backend static regression test для направлений и результатов integration assertions.
+- [!] Live выполнение остаётся непроверенным без disposable Supabase-compatible schema.

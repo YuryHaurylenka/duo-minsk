@@ -213,6 +213,41 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Partner membership disappeared after unauthorized DELETE attempt';
   END IF;
+  -- Member preferences are scoped to the caller, never to an arbitrary couple/member.
+  PERFORM private.set_couple_member_preferences(
+    current_setting('duo.test.couple_a')::uuid,
+    '{"interests":["Рестораны"],"avoid":[]}'::jsonb
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.couples
+    WHERE id = current_setting('duo.test.couple_a')::uuid
+      AND preferences #> ARRAY['members', current_setting('duo.test.user_a')] = '{"interests":["Рестораны"],"avoid":[]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'User A could not save their own couple preferences';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.couples
+    WHERE id = current_setting('duo.test.couple_a')::uuid
+      AND preferences #> ARRAY['members', current_setting('duo.test.user_f')] IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'User A overwrote or populated the partner preferences';
+  END IF;
+  BEGIN
+    PERFORM private.set_couple_member_preferences(
+      current_setting('duo.test.couple_b')::uuid,
+      '{"interests":[],"avoid":[]}'::jsonb
+    );
+    RAISE EXCEPTION 'User A changed preferences for a couple they do not belong to';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM private.set_couple_member_preferences(
+      current_setting('duo.test.couple_a')::uuid,
+      '{"interests":["a","b","c","d","e","f","g","h"],"avoid":[]}'::jsonb
+    );
+    RAISE EXCEPTION 'Preference RPC accepted more than seven interests';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
   SELECT count(*) INTO visible_count FROM public.duo_date_plans;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'User A can see % plans; expected 1', visible_count; END IF;
 

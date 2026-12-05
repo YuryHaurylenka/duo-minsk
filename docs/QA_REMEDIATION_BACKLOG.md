@@ -375,3 +375,9 @@
 - [x] Проверяется, что DELETE затронул ровно одну строку и второй участник остался в `couple_members`.
 - [x] Добавлен backend regression test, фиксирующий actor/target и ожидаемую cardinality.
 - [!] Live PostgreSQL execution остаётся заблокирован отсутствием полного disposable test baseline.
+
+## Local PostgreSQL function/trigger runtime probes (6 декабря 2026)
+
+- [x] На изолированном PostgreSQL 17.12 контейнере применена фактическая migration `20261121173259_validate_couple_member_preferences.sql` поверх минимального mock Auth/table schema; проверены успешная запись собственного preferences, отказ для чужой пары, сохранность partner JSON и отклонение 8 interests с SQLSTATE `22023`; транзакция завершена `ROLLBACK`.
+- [x] На том же изолированном контейнере применена фактическая migration `20261206000100_prevent_plan_creator_reassignment.sql`; проверено, что второй участник может изменить title/`updated_by`, а попытка изменить `created_by` завершается `42501`; тестовые данные откачены.
+- [!] Это локальные runtime probes тел функций/триггера на минимальной схеме, а не полное доказательство Supabase RLS, ролей и Auth integration. Полный suite остаётся заблокирован отсутствием воспроизводимого начального schema baseline.

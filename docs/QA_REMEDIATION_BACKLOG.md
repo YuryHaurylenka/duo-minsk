@@ -394,3 +394,11 @@
 - [x] Сам DELETE и проверка ROW_COUNT = 1 остаются под ролью authenticated; проверка наличия партнёра перенесена в отдельный assertion под привилегированной тестовой ролью после RESET ROLE.
 - [x] Backend static regression test фиксирует разделение actor-context и privileged postcondition.
 - [!] Это тестовый контекстный баг, а не проблема RLS политики удаления.
+
+## Latest CI finding — 6 December 2026
+
+- [x] Disposable PostgreSQL 17 service starts in GitHub Actions; the test-only schema bootstrap executes through its fixture inserts and reaches `COMMIT`.
+- [ ] CI run #473 exposed a stray local-device diagnostic line appended after `COMMIT` in `supabase/tests/database/bootstrap_schema.sql`. PostgreSQL attempted to execute the diagnostic as SQL and stopped with a syntax error at line 745. The line has been removed in the current branch; a fresh CI run must confirm the complete bootstrap, migration, and RLS suite.
+- [x] In the same run, backend pytest completed successfully, frontend dependency audit/unit tests/build passed, and browser smoke tests passed. The backend job is still red because the subsequent RLS integration step failed.
+- [ ] Do not mark live RLS as verified until a fresh run on the corrected head completes all RLS assertions successfully. This isolated harness is not a full hosted Supabase Auth E2E test.
+- Safety: no Primary/Production database, credentials, settings, or deployments were used or changed.

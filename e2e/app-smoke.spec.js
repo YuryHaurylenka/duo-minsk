@@ -421,6 +421,7 @@ test('planner never stores generic search pages as venue websites', async ({ pag
   await mockCatalogApi(page);
   await page.route('**/api/places*', route => route.fulfill({ json: [{ ...licensedPlaces[0], category: 'Кофейни', level: 1, risk: 'low', cost: 15, price_label: '15 BYN' }] }));
   await page.goto('/planner');
+  await page.getByRole('button', { name: 'до 150 BYN' }).click();
   await page.getByRole('button', { name: /Создать план/ }).click();
   await expect(page.getByRole('heading', { name: 'План-сюрприз' })).toBeVisible();
   await page.getByRole('button', { name: /Сохранить план/ }).click();

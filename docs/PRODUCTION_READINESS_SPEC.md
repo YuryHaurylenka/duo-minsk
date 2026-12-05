@@ -241,7 +241,7 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] Проверка viewport 320/390/768/900/1440 и overflow.
 - [ ] Проверка console errors и failed requests.
 - [ ] API contract tests для health, cities, places, events, planner, match.
-- [ ] RLS/permission tests с двумя аккаунтами.
+- [!] В `supabase/tests/database/rls_isolation.sql` расширено покрытие изоляции personal activity между двумя аккаунтами; live запуск не подтверждён без `DUO_RLS_TEST_DATABASE_URL`.
 - [ ] Тесты ошибок/таймаутов внешних провайдеров.
 
 ---
@@ -298,6 +298,6 @@ DUO должен быть полноценным сервисом, которы�
 |---|---|---|---|---|---|
 | Typography + planner theme | `05c4a07`, `be3519c`, `75d365f` | Новая типографика и светлый AI planner | READY для этих коммитов | Полный визуальный проход не подтверждён | Все экраны требуют проверки |
 | Map + analytics palette | `7981f84` | Lime акценты заменены, tooltip осветлены | Ожидает подтверждения | Не подтверждена | Проверить карту/графики на Preview |
-| Backlog | `22b2ab6` | Актуализирован QA backlog | QUEUED на момент проверки | Не относится к runtime | — |
+| Backlog | `22b2ab6` | Актуализирован QA backlog | QUEUED на момент проверки | Не относится к runtime | — |\n| Reliability/auth/RLS coverage | `788bb38`, `d9976cf`, `a9dc757`, `3d4dc01` | Добавлены readiness/liveness regression tests, JWT rejection cases (issuer/audience/expiry/signature) и SQL RLS проверки личной активности между двумя аккаунтами | Frontend build + unit tests + backend tests passed для `788bb38`; Preview READY | Live RLS SQL и браузерные E2E для более поздних коммитов ожидают CI/секрет тестовой БД | Полный auth flow, RLS execution и data persistence на реальном Supabase ещё не подтверждены |
 
 **Текущая позиция:** DUO ещё не объявляется production-ready. В репозитории уже есть полезная база автоматизации (16 browser smoke тестов и CI для backend/frontend), поэтому задача — расширить существующие тесты до полного релизного покрытия, а не создавать параллельный тестовый стек. Документ является обязательным планом, а прогресс отражается только по проверенным результатам.

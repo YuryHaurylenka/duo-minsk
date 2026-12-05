@@ -329,3 +329,14 @@ DUO должен быть полноценным сервисом, которы�
 | mooon map pins | `af4b79c` + follow-up | Три филиала mooon имеют координаты зданий ТРЦ и показываются на карте как ориентировочные точки; тесты проверяют адреса/координаты и `location_verified=false` | Preview latest HEAD будет пересобран; CI ждёт запуска | Это координаты адресных зданий, не точные входы; остальные кинотеатры без координат остаются вне карты |
 
 **Текущая позиция:** DUO ещё не объявляется production-ready. Последняя итерация киноафиши добавила группировку фильма по сеансам и расширила seed до 25 подтверждённых кино-площадок Минска (KinoBest/Hubl); координаты и рейтинги не выдумывались. CI #392: backend и frontend build/unit/audit прошли, Playwright ещё выполняется; CI #393 для последнего набора каталога ожидает запуска. Live Hubl HTML ingestion и импорт seed в подключённую БД не подтверждены. CI #377 подтвердил backend 148 passed, frontend build/unit/audit и Playwright 25 passed. Добавлены seed integrity и API contract tests; неполные seed photo URLs больше не импортируются. CI #368 подтвердил 25 Playwright тестов, backend и frontend build/unit/audit. Preview API возвращает 150 мест и 35 событий, но фото с полной атрибуцией есть только у 7 мест; AI provider в Preview недоступен. В репозитории уже есть полезная база автоматизации (20 browser smoke тестов и CI для backend/frontend), поэтому задача — расширить существующие тесты до полного релизного покрытия, а не создавать параллельный тестовый стек. Документ является обязательным планом, а прогресс отражается только по проверенным результатам.
+
+
+### 2.2.1 Настройка live RLS CI (P0)
+
+- [ ] В GitHub repository settings добавить Actions repository secret с точным именем `DUO_RLS_TEST_DATABASE_URL`.
+- Значение должно указывать **только на отдельную disposable/test Supabase PostgreSQL database/project**, не на Production и не на основную подключённую БД.
+- Использовать прямое/session-mode подключение PostgreSQL (не transaction pooler): RLS suite использует транзакцию, `SET LOCAL ROLE`, временные session settings и rollback.
+- Подключение должно иметь привилегии, необходимые для fixture в `auth.users`, создания тестовых записей и переключения ролей. В стандартном Supabase test project это обычно database owner connection.
+- Workflow передаёт URL только в шаг RLS suite; значение не печатается в логах. Suite выполняется в транзакции и заканчивается `ROLLBACK`.
+- При отсутствии секрета CI обязан явно показать `RLS integration unverified`; это не считается прохождением P0.
+- Не использовать Production URL даже временно. Секрет нельзя передавать в issue, PR, чат или commit.

@@ -757,3 +757,53 @@ html,body,#root,button,input,select,textarea{
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* Movie cards: one title, multiple cinema sessions. */
+.movie-screenings{
+  display:grid;
+  gap:10px;
+}
+.movie-screenings> b{
+  display:block;
+  color:#30364a;
+  font-size:13px;
+}
+.movie-screening{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  padding:12px 13px;
+  border:1px solid #e8eaf0;
+  border-radius:12px;
+  background:#fafbfc;
+}
+.movie-screening>span{
+  display:grid;
+  gap:4px;
+  min-width:0;
+}
+.movie-screening>span>b{
+  color:#20263a;
+  font-size:13px;
+}
+.movie-screening small{
+  color:#7a8296;
+  font-size:11px;
+  line-height:1.45;
+}
+.movie-screening>a{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  flex:0 0 auto;
+  color:#635bff;
+  font-size:12px;
+  font-weight:700;
+  text-decoration:none;
+}
+.movie-screening>a:hover{text-decoration:underline}
+@media(max-width:520px){
+  .movie-screening{align-items:flex-start;flex-direction:column;gap:8px}
+}

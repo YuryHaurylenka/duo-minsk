@@ -237,6 +237,27 @@ for (const route of routes) {
   });
 }
 
+test('primary screens do not overflow across the release viewport matrix', async ({ page }) => {
+  await mockCatalogApi(page);
+
+  for (const route of routes) {
+    await page.goto(route, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('#root')).toBeVisible();
+
+    for (const width of [320, 390, 768, 900, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const dimensions = await page.evaluate(() => ({
+        viewport: document.documentElement.clientWidth,
+        document: document.documentElement.scrollWidth,
+      }));
+      expect(
+        dimensions.document,
+        `${route} should not overflow horizontally at ${width}px`,
+      ).toBeLessThanOrEqual(dimensions.viewport + 1);
+    }
+  }
+});
+
 test('planner controls and AI prompt stay inside narrow mobile viewports', async ({ page }) => {
   await mockCatalogApi(page);
   await page.goto('/planner');

@@ -382,7 +382,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.duo_date_plans WHERE title = 'CROSS-COUPLE HACK') THEN
     RAISE EXCEPTION 'Cross-couple update changed User B data';
   END IF;
-END $;
+END $$;
 
 -- The second member of Couple A can edit the shared plan without rewriting its creator.
 SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_f'), true);

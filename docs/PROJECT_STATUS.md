@@ -6,11 +6,11 @@ This is the plain-language handover for the current DUO work. It separates what 
 
 ## Latest agent delivery and Preview verification — 6 December 2026
 
-- Published Draft PR #75 is updated to SHA `5cc2152`; GitHub Actions for that exact SHA: Backend tests PASS, Frontend production build PASS, Browser smoke PASS (3/3).
-- Vercel Preview for `5cc2152` is READY ([open Preview](https://minsk-date-ideas-g3zlypz5d-dztg6cqm47-6897.vercel.app)). Direct HTTP smoke returned 200 for the home page, 13/13 documented routes, and all 7/7 current JS/CSS references.
+- Published Draft PR #75 contains the tested code batch at `8d811ab`; GitHub Actions on that SHA: Backend tests PASS, Frontend production build PASS, Browser smoke PASS (3/3).
+- Vercel Preview for `8d811ab` is READY ([open Preview](https://minsk-date-ideas-p8iiluoi5-dztg6cqm47-6897.vercel.app)). Direct HTTP smoke returned 200 for the home page, 13/13 documented routes, and all 7/7 current JS/CSS references.
 - The Vercel build packaging failure (ENOENT) was fixed with VERCEL=1 asset preservation; local cleanup and fail-closed allowlist behavior remain covered.
 - E2E portability fix now derives the allowed app origin and asset monitoring origin from Playwright baseURL; the hardcoded localhost restriction is removed.
-- The previously reported /match active-sidebar failure was not reproducible: the direct-route/reload test passed 3 consecutive runs, and the complete Preview suite passed 41/41 on the final `5cc2152` Preview with one worker. No application navigation code change was needed.
+- The previously reported /match active-sidebar failure was not reproducible: the direct-route/reload test passed 3 consecutive runs, and the complete Preview suite passed 41/41 on the application code at `5cc2152` with one worker. Later commits `8d811ab` only add orchestrator/LaunchAgent hardening and do not change frontend/E2E code; Browser smoke also passed on `8d811ab`. No application navigation code change was needed.
 - The Preview suite was run against the Vercel Preview URL with browser mocks; this is not a replacement for hosted Supabase two-account/auth tests.
 - One old unreferenced hashed bundle still returns HTTP 200 on Preview. It is not referenced by the current HTML, but safe artifact cleanup remains open.
 - No merge, Production deployment, Primary DB write/migration, or secret change occurred.
@@ -20,9 +20,9 @@ Detailed owner-facing report: [расширенный отчёт по работ
 
 ## Repository and verification state — 6 December 2026
 
-- Current checkout: branch `agents/p0-route-reliability`, clean and synced with Draft PR #75 at `5cc2152`. E2E portability and the local orchestrator MVP are published.
-- GitHub Actions on `5cc2152`: all three jobs passed — Backend tests including RLS on ephemeral PostgreSQL, Frontend production build, and Browser smoke.
-- Vercel Preview for `5cc2152`: READY; full Preview Playwright is 41/41 PASS, and HTTP smoke is 13 routes / 7 assets, all 200.
+- Current checkout: branch `agents/p0-route-reliability`, clean and synced with Draft PR #75 at code commit `8d811ab`. E2E portability, local orchestrator, and macOS LaunchAgents are published.
+- GitHub Actions on `8d811ab`: all three jobs passed — Backend tests including RLS on ephemeral PostgreSQL, Frontend production build, and Browser smoke.
+- Vercel Preview for `8d811ab`: READY; full Preview Playwright is 41/41 PASS on unchanged app code at `5cc2152`, and HTTP smoke on the latest Preview is 13 routes / 7 assets, all 200.
 - Current local verification of the Vercel fix: frontend unit 28 passed; normal Vite build PASS (7 references, 0 unreferenced); VERCEL=1 build simulation preserved a test legacy asset (7 references, 8 files, 1 unreferenced); subsequent local build removed the dummy asset (7 files, 0 unreferenced); Playwright 41 passed; git diff --check PASS. Backend pytest remains 172 passed from the preceding unchanged backend code.
 - Security review of the Vercel preservation path: PASS. QA final review: code-level PASS; the published Preview is now READY and the current full Preview Playwright suite is 41/41 PASS.
 - The verifier labels old validated bundles as unreferenced; it does not claim they return HTTP 404. Old bundles may remain in the hosted artifact until a separate packaging strategy is verified.
@@ -31,10 +31,10 @@ Detailed owner-facing report: [расширенный отчёт по работ
 ## Local agent orchestrator MVP — 6 December 2026
 
 - Added `ops/agent-orchestrator/`: a dependency-free Python control plane with SQLite queue, event journal, approval gate, role profiles, single worker, and dashboard.
-- Server is running on the Mac at `http://127.0.0.1:8766`; the live worker PID is shown in the dashboard. Both are local processes and stop when the Mac/processes stop.
+- Server is running on the Mac at `http://127.0.0.1:8766`; macOS LaunchAgents keep the server and worker detached from the terminal, start them at login, and restart them after crashes. The worker restart behavior was verified by terminating it and observing launchd start a new PID.
 - Codex CLI is available and authenticated through the installed VS Code extension; the orchestrator invokes that binary explicitly and pins `gpt-6-luna` (the ChatGPT Free/Go Codex model) instead of inheriting the stale unsupported global model setting. The queue is paused by default and each task requires owner approval.
 - Each approved task gets an isolated git worktree and a bounded `codex exec` run. The server rejects non-loopback bind addresses; the worker is singleton-locked, marks orphaned tasks failed on restart, kills the full process group on timeout, and closes SQLite handles deterministically. No automatic commit, push, PR, merge, Production deploy, or Primary DB access. Security review and re-review: [initial findings](agent-runs/20261206-orchestrator-security-review.md) and [follow-up PASS](agent-runs/20261206-orchestrator-security-rereview.md).
-- Fourteen orchestrator unit tests pass. This is a local MVP, not 24/7 cloud execution; cloud persistence, managed queue/database, deployment, TLS, monitoring, budget limits, and worker supervision remain future work.
+- Fourteen orchestrator unit tests pass without ResourceWarnings. LaunchAgent shell scripts and plist templates pass syntax checks; a read-only QA agent confirmed label/path/token handling. This is a local background service, not cloud 24/7: the Mac must remain awake; managed queue/database, cloud deployment, TLS, monitoring, budget limits, and cloud worker supervision remain future work.
 
 ## Previous P0 implementation — 6 December 2026 (historical context)
 

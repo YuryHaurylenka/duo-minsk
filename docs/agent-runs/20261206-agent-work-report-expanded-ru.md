@@ -3,7 +3,7 @@
 Проект: `YuryHaurylenka/duo-minsk`
 Рабочая ветка: `agents/p0-route-reliability`
 Текущий PR: [#75 — P0 reliability and build hygiene](https://github.com/YuryHaurylenka/duo-minsk/pull/75)
-Текущий опубликованный SHA: `5cc2152`
+Текущий опубликованный code SHA: `8d811ab` (LaunchAgent/SQLite hardening поверх ранее проверенного E2E SHA `5cc2152`)
 
 ## 1. Коротко: что произошло
 
@@ -57,7 +57,7 @@
 | Исправление неполного E2E blob | Да, итоговый SHA `5cc2152` содержит полный файл из 1044 строк |
 | Push в GitHub | Да, ветка PR обновлена |
 | Draft PR | Да, #75 |
-| GitHub Actions на SHA `5cc2152` | 3 из 3 job — SUCCESS |
+| GitHub Actions на SHA `8d811ab` | 3 из 3 job — SUCCESS |
 | Vercel Preview | READY |
 | Merge | Нет |
 | Production deploy | Нет |
@@ -68,7 +68,7 @@ GitHub Actions:
 - Frontend production build — SUCCESS
 - Browser smoke tests — SUCCESS
 
-Примечание по доставке: промежуточный API commit `25586e1` содержал укороченную копию E2E-файла из-за лимита чтения в 1000 строк; CI это обнаружил. В следующем commit `5cc2152` файл был восстановлен целиком (1044 строки), после чего GitHub Actions прошёл 3/3. Локальная ветка синхронизирована с опубликованным SHA.
+Примечание по доставке: промежуточный API commit `25586e1` содержал укороченную копию E2E-файла из-за лимита чтения в 1000 строк; CI это обнаружил. В следующем commit `5cc2152` файл был восстановлен целиком (1044 строки), после чего GitHub Actions прошёл 3/3. Последующий code commit `8d811ab` добавил LaunchAgents и исправление закрытия SQLite connections; GitHub Actions на `8d811ab` также прошёл 3/3.
 
 ## 4. Что проверено на опубликованном Preview
 
@@ -83,12 +83,12 @@ GitHub Actions:
 
 После исправления hardcoded localhost origin выполнены проверки на Vercel Preview:
 
-- Полный Playwright suite на финальном Preview SHA `5cc2152`: **41 passed, 0 failed** (`--workers=1`, 1.7 минуты).
+- Полный Playwright suite на application code SHA `5cc2152`: **41 passed, 0 failed** (`--workers=1`, 1.7 минуты). Более поздний `8d811ab` меняет только orchestrator/LaunchAgent; Browser smoke на нём прошёл в GitHub Actions.
 - Тест прямого открытия и перезагрузки документированных маршрутов `/match` и остальных маршрутов: **3 последовательных повтора прошли**.
 - `/match` открывается напрямую, после reload остаётся на той же странице, активная ссылка навигации определяется корректно.
 - Исправление приложения не потребовалось: предыдущий единичный сбой не воспроизвёлся при повторных и последовательных запусках. Нельзя утверждать точную первопричину прежнего единичного сбоя; он классифицирован как transient/flaky до появления новых доказательств.
 
-Дополнительная локальная проверка: frontend unit **28/28**, production build PASS, asset verifier: 7 ссылок / 7 файлов / 0 неиспользуемых generated files, orchestrator unit **13/13**, Python compile PASS, `git diff --check` PASS. Финальный Preview HTTP smoke: **13/13 routes + 7/7 assets — HTTP 200**.
+Дополнительная локальная проверка: frontend unit **28/28**, production build PASS, asset verifier: 7 ссылок / 7 файлов / 0 неиспользуемых generated files, orchestrator unit **14/14** без ResourceWarnings, Python compile PASS, shell `bash -n` PASS, plist `plutil -lint` PASS, `git diff --check` PASS. Финальный Preview HTTP smoke на `8d811ab`: **13/13 routes + 7/7 assets — HTTP 200**.
 
 
 ## 6. Что такое агенты и что реально работает
@@ -117,7 +117,7 @@ GitHub Actions:
 - Codex CLI обнаружен внутри VS Code extension и подтверждён как авторизованный через ChatGPT. Отдельная глобальная установка не требуется. Worker явно выбирает `gpt-6-luna`, потому что глобальная конфигурация Mac содержала несовместимую с ChatGPT Codex модель.
 - Новые задачи попадают в `awaiting_approval`; очередь по умолчанию paused. Владелец вручную подтверждает задачу и включает worker.
 - Worker запускает один Codex task за раз, использует `.codex/agents/*.toml`, создаёт отдельную Git worktree/ветку, сохраняет результат и логирует статусы.
-- Worker не коммитит и не пушит, не открывает PR, не делает merge/deploy, не меняет secrets и не обращается к Supabase Primary DB. Hardening после Security review: loopback-only bind, singleton worker lock, stale-task recovery, process-group timeout termination, import-safe module initialization и корректное закрытие SQLite connections. Для macOS установлены LaunchAgents: server/worker стартуют при входе пользователя и перезапускаются после сбоя; лог-файлы имеют права владельца. Отчёты: [initial Security review](20261206-orchestrator-security-review.md) и [follow-up re-review PASS](20261206-orchestrator-security-rereview.md).
+- Worker не коммитит и не пушит, не открывает PR, не делает merge/deploy, не меняет secrets и не обращается к Supabase Primary DB. Hardening после Security review: loopback-only bind, singleton worker lock, stale-task recovery, process-group timeout termination, import-safe module initialization и корректное закрытие SQLite connections. Для macOS установлены LaunchAgents: server/worker стартуют при входе пользователя и перезапускаются после сбоя; log files имеют права владельца. Отдельный QA agent проверил LaunchAgent labels, пути, Codex CLI discovery, loopback и отсутствие token в логах — PASS. Перезапуск worker был проверен фактически: после завершения PID 49560 launchd поднял новый PID 50428. Отчёты: [initial Security review](20261206-orchestrator-security-review.md) и [follow-up re-review PASS](20261206-orchestrator-security-rereview.md).
 - Dashboard показывает фактическое состояние очереди, PID worker и потоковые события Codex во время работы. Полный JSONL trace хранится локально с правами владельца; SQLite и токен находятся в gitignored state directory.
 
 Это **не 24/7**: Mac должен быть включён и не спать; оба процесса должны оставаться запущенными. Текущая версия — один worker, не peer-to-peer группа агентов. Роли — специализированные профили задач; независимый cross-review как автоматический граф стадий ещё не реализован. Проверено 14 unit-тестами.
@@ -130,7 +130,7 @@ GitHub Actions:
 
 | Приоритет | Следующее действие | Условие закрытия |
 |---|---|---|
-| P0 | E2E portability + orchestrator MVP в PR #75 | Закрыто на SHA `5cc2152` |
+| P0 | E2E portability + orchestrator MVP + macOS LaunchAgents в PR #75 | Закрыто на SHA `8d811ab` |
 | P0 | GitHub Actions и Vercel Preview | 3/3 jobs PASS, Preview READY |
 | P0 | Повторный Preview smoke + Playwright | 13/13 routes, 7/7 assets HTTP 200; Playwright 41/41 PASS |
 | P0 | Довести auth/two-account проверки | Два тестовых аккаунта в отдельном Supabase project |
@@ -144,7 +144,7 @@ GitHub Actions:
 ## 9. Текущее рабочее дерево
 
 На момент последней проверки:
-- опубликованный PR #75 указывает на SHA `5cc2152`;
+- опубликованный PR #75 указывает на code SHA `8d811ab`;
 - локальная ветка синхронизирована с `origin/agents/p0-route-reliability`;
 - рабочее дерево чистое; временный `playwright.preview.config.mjs` удалён;
 - локальный orchestrator MVP опубликован в `ops/agent-orchestrator/`;
@@ -152,7 +152,7 @@ GitHub Actions:
 
 ## 10. Честный итог
 
-**Сделано реально:** код P0, тесты, Vercel build fix, E2E portability, локальный orchestrator MVP с Security review/re-review, commit/push, Draft PR, GitHub CI 3/3, Preview READY, HTTP smoke и Playwright 41/41.
+**Сделано реально:** код P0, тесты, Vercel build fix, E2E portability, локальный orchestrator MVP с Security review/re-review, macOS LaunchAgents с автозапуском и crash restart, commit/push, Draft PR, GitHub CI 3/3, Preview READY, HTTP smoke и Playwright 41/41.
 
 **Не закончено:** отдельная auth/two-account проверка в non-production Supabase, решение по очистке старых Preview bundles, cloud 24/7 deployment и автоматический multi-stage review workflow.
 

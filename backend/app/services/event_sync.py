@@ -120,8 +120,8 @@ def _parse_source(key, url, city_slug="minsk"):
             location = event.get("location") or {}
             address = location.get("address") or {}
             if isinstance(address, dict):
-                street = re.sub(r"\\s+", " ", str(address.get("streetAddress") or "")).strip(" ,")
-                locality = re.sub(r"\\s+", " ", str(address.get("addressLocality") or "")).strip(" ,")
+                street = re.sub(r"\s+", " ", str(address.get("streetAddress") or "")).strip(" ,")
+                locality = re.sub(r"\s+", " ", str(address.get("addressLocality") or "")).strip(" ,")
                 address = ", ".join(filter(None, [street, locality if locality and locality.casefold() not in street.casefold() else None]))
             offers = event.get("offers") or {}
             if isinstance(offers, list):

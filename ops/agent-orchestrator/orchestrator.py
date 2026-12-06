@@ -2,6 +2,7 @@
 """Small, dependency-free local control plane for reviewed DUO coding tasks."""
 from __future__ import annotations
 import argparse, fcntl, hmac, ipaddress, json, os, queue, secrets, shutil, signal, sqlite3, subprocess, threading, time, uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -52,7 +53,7 @@ def build_codex_command(codex, role, prompt, model=None):
 class Store:
     def __init__(self, path=DB):
         self.path = Path(path); self.path.parent.mkdir(parents=True, exist_ok=True); self.path.parent.chmod(0o700)
-        with self.connect() as db:
+        with self.connection() as db:
             db.executescript('''
             CREATE TABLE IF NOT EXISTS tasks (
               id TEXT PRIMARY KEY, title TEXT NOT NULL, prompt TEXT NOT NULL, role TEXT NOT NULL,
@@ -72,34 +73,45 @@ class Store:
     def connect(self):
         db=sqlite3.connect(self.path, timeout=10); db.row_factory=sqlite3.Row
         db.execute('PRAGMA journal_mode=WAL'); db.execute('PRAGMA foreign_keys=ON'); return db
+    @contextmanager
+    def connection(self):
+        db=self.connect()
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
     def event(self, db, task_id, kind, message, data=None):
         db.execute('INSERT INTO events(task_id,at,kind,message,data) VALUES(?,?,?,?,?)', (task_id,now(),kind,message,json.dumps(data or {},ensure_ascii=False)))
     def create(self, title, prompt, role, priority=50):
         task_id=str(uuid.uuid4()); stamp=now()
-        with self.connect() as db:
+        with self.connection() as db:
             db.execute('INSERT INTO tasks(id,title,prompt,role,priority,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',(task_id,title.strip(),prompt.strip(),role,priority,'awaiting_approval',stamp,stamp))
             self.event(db,task_id,'created','Задача создана и ожидает подтверждения',{'role':role,'priority':priority})
         return self.get(task_id)
     def get(self, task_id):
-        with self.connect() as db:
+        with self.connection() as db:
             row=db.execute('SELECT * FROM tasks WHERE id=?',(task_id,)).fetchone()
             return dict(row) if row else None
     def tasks(self, limit=100):
-        with self.connect() as db: return [dict(r) for r in db.execute('SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?', (limit,))]
+        with self.connection() as db: return [dict(r) for r in db.execute('SELECT * FROM tasks ORDER BY created_at DESC LIMIT ?', (limit,))]
     def approve(self, task_id):
-        with self.connect() as db:
+        with self.connection() as db:
             cur=db.execute("UPDATE tasks SET status='queued',approved_at=?,updated_at=? WHERE id=? AND status='awaiting_approval'",(now(),now(),task_id))
             if cur.rowcount: self.event(db,task_id,'approved','Задача подтверждена владельцем и добавлена в очередь')
         return self.get(task_id)
     def control(self, paused):
-        with self.connect() as db:
+        with self.connection() as db:
             db.execute("INSERT INTO meta(key,value) VALUES('paused',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",('1' if paused else '0',))
             self.event(db,None,'control','Очередь приостановлена' if paused else 'Очередь возобновлена')
     def is_paused(self):
-        with self.connect() as db:
+        with self.connection() as db:
             row=db.execute("SELECT value FROM meta WHERE key='paused'").fetchone(); return not row or row['value']=='1'
     def claim(self):
-        with self.connect() as db:
+        with self.connection() as db:
             db.execute('BEGIN IMMEDIATE')
             paused=db.execute("SELECT value FROM meta WHERE key='paused'").fetchone()
             if not paused or paused['value']=='1': return None
@@ -109,9 +121,9 @@ class Store:
             self.event(db,row['id'],'started','Worker забрал задачу в работу')
             result=dict(row); result.update(status='running',started_at=stamp,updated_at=stamp); return result
     def progress(self, task_id, message, data=None):
-        with self.connect() as db: self.event(db,task_id,'agent_progress',message,data)
+        with self.connection() as db: self.event(db,task_id,'agent_progress',message,data)
     def recover_stale_running(self):
-        with self.connect() as db:
+        with self.connection() as db:
             rows=db.execute("SELECT id FROM tasks WHERE status='running'").fetchall()
             for row in rows:
                 message='Worker перезапущен во время задачи; проверьте worktree и trace, затем при необходимости создайте новую задачу'
@@ -119,14 +131,14 @@ class Store:
                 self.event(db,row['id'],'recovered',message)
     def finish(self, task_id, exit_code, result, error=None, branch=None, worktree=None):
         status='completed' if exit_code==0 else 'failed'
-        with self.connect() as db:
+        with self.connection() as db:
             db.execute('UPDATE tasks SET status=?,finished_at=?,updated_at=?,exit_code=?,result=?,error=?,branch=?,worktree=? WHERE id=?',(status,now(),now(),exit_code,result[-12000:] if result else None,error[-4000:] if error else None,branch,worktree,task_id))
             self.event(db,task_id,status,'Codex завершил задачу' if exit_code==0 else 'Codex завершился с ошибкой',{'exit_code':exit_code,'branch':branch,'worktree':worktree})
     def events(self, after=0, limit=200):
-        with self.connect() as db:
+        with self.connection() as db:
             return [dict(r) for r in db.execute('SELECT * FROM events WHERE seq>? ORDER BY seq LIMIT ?', (after,limit))]
     def status(self):
-        with self.connect() as db:
+        with self.connection() as db:
             counts={r['status']:r['n'] for r in db.execute('SELECT status,COUNT(*) n FROM tasks GROUP BY status')}
             active=db.execute("SELECT id,title,role,started_at FROM tasks WHERE status='running' ORDER BY started_at DESC LIMIT 1").fetchone()
         worker_pid=None; worker_running=False; lock_path=STATE/'worker.lock'
@@ -290,7 +302,10 @@ def serve(args):
     token=get_token(); Handler.token=token; Handler.store=Store()
     server=ThreadingHTTPServer((host,args.port),Handler)
     print(f'DUO Orchestrator: http://{args.host}:{args.port}',flush=True)
-    print(f'Access token (shown once; also in {TOKEN_FILE}): {token}',flush=True)
+    if os.environ.get('DUO_ORCH_HIDE_TOKEN')=='1':
+        print(f'Access token stored at {TOKEN_FILE} (mode 0600)',flush=True)
+    else:
+        print(f'Access token (shown once; also in {TOKEN_FILE}): {token}',flush=True)
     print('Queue starts PAUSED. Approve tasks in dashboard, then Resume.',flush=True)
     server.serve_forever()
 

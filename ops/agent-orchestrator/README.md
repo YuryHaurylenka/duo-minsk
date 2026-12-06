@@ -36,6 +36,18 @@ Check state:
 python3 ops/agent-orchestrator/orchestrator.py status
 ```
 
+## Keep the local worker running in the background (macOS)
+
+To start the dashboard server and worker automatically at login and restart them after a crash:
+
+```bash
+./ops/agent-orchestrator/launchd/install.sh
+```
+
+Check the services with `launchctl print gui/$(id -u)/com.duo.agent-orchestrator.server` and `launchctl print gui/$(id -u)/com.duo.agent-orchestrator.worker`. Logs are written to `~/Library/Logs/DUO/` with owner-only permissions. Remove the auto-start services with `./ops/agent-orchestrator/launchd/uninstall.sh`; this leaves the queue, token, traces and worktrees untouched.
+
+LaunchAgents run while the user session is logged in and the Mac is awake. They restart after process crashes and on the next login, but **they do not prevent macOS sleep** and are not a cloud 24/7 service. The queue still requires explicit task approval.
+
 The Codex CLI must be installed and authenticated in the same user environment. The worker defaults to `gpt-6-luna` (appropriate for Free/Go Codex access) and medium reasoning effort; override with `DUO_CODEX_MODEL` or `DUO_CODEX_BIN` if your account has another supported model. The CLI model is explicit so a stale global `~/.codex/config.toml` model cannot break background jobs. If Codex is unavailable, the task is recorded as failed with a clear error; it is not simulated. Use `DUO_AGENT_TIMEOUT_SECONDS` to set the per-task timeout (default 1800 seconds).
 
 State, token, task traces, and worktrees are stored under `ops/agent-orchestrator/state/` and are git-ignored. The state directory is mode 0700; token, SQLite database, and JSONL traces are mode 0600. The HTTP server is strictly loopback-only (`127.0.0.1` or `::1`); non-loopback bind addresses are rejected because the local dashboard bootstraps its bearer token into the page. Do not expose this service to a LAN or the public internet.

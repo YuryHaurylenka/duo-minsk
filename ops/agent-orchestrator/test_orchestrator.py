@@ -1,4 +1,4 @@
-import os, stat, subprocess, sys, tempfile, time, unittest
+import os, sqlite3, stat, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from orchestrator import Handler, Store, build_codex_command, summarize_codex_event, terminate_process_group, validate_bind_host
 
@@ -17,6 +17,9 @@ class QueueTests(unittest.TestCase):
         command=build_codex_command('/codex','backend','implement')
         self.assertIn('workspace-write',command)
         self.assertNotIn('--dangerously-bypass-approvals-and-sandbox',command)
+    def test_store_connection_context_closes_sqlite_handle(self):
+        with self.store.connection() as db: db.execute('SELECT 1')
+        with self.assertRaises(sqlite3.ProgrammingError): db.execute('SELECT 1')
     def test_module_import_does_not_initialize_default_state_store(self):
         self.assertIsNone(Handler.store)
     def test_store_directory_and_database_are_owner_only(self):

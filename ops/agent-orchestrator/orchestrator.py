@@ -304,5 +304,3 @@ def main():
     elif a.cmd=='status': print(json.dumps(store.status(),ensure_ascii=False,indent=2))
     elif a.cmd=='worker': Worker(store,a.once).run()
 if __name__=='__main__': main()
-
-[executed on device: MacBook-Air-Urij.local (2a242882-f416-437f-8140-4f0d167a2840)]

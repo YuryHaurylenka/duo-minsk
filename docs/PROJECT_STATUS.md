@@ -178,5 +178,3 @@ This is a separate project and must not distract from DUO's P0 release blockers.
 Полный разбор того, что было сделано, локальных проверок, ограничений доставки в GitHub и следующих задач по ТЗ: [agent-runs/20261206-agent-work-report-ru.md](agent-runs/20261206-agent-work-report-ru.md). Машиночитаемый manifest: [agent-runs/20261206-agent-work-report-ru.json](agent-runs/20261206-agent-work-report-ru.json).
 
 Ключевой статус: локальная реализация и документация изменены; новый commit/push/PR/CI/merge/deploy для текущей итерации отсутствуют. Security замечание по очистке `public/assets/` закрыто fail-closed allowlist-проверкой и regression tests; QA замечание об устаревшем CI secret устранено в backlog. Остаются Preview-проверка 404 старых asset URL и hosted Supabase Auth/two-account проверки.
-
-[executed on device: MacBook-Air-Urij.local (2a242882-f416-437f-8140-4f0d167a2840)]

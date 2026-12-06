@@ -998,5 +998,47 @@ test('guest planner edits a saved plan and restores the updated version after re
 
 test('cinema chain is one catalogue card and exposes all mooon branches in details', async ({ page }) => {
   await mockCatalogApi(page);
+  await page.route('**/api/places*', route => route.fulfill({ json: [
+    ...licensedPlaces,
+    { id: 'mooon-one', slug: 'mooon-minsk-city-mall', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Толстого, 1, ТРК Minsk City Mall', website_url: 'https://mooon.by', level: 1, risk: 'good' },
+    { id: 'mooon-two', slug: 'mooon-dana-mall', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Петра Мстиславца, 11, ТРЦ Dana Mall, 3 этаж', website_url: 'https://mooon.by', level: 1, risk: 'good' },
+    { id: 'mooon-three', slug: 'mooon-palazzo', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Тимирязева, 74А, ТРЦ Palazzo, 3 этаж', website_url: 'https://mooon.by', level: 1, risk: 'good' },
+  ] }));
+  await openCatalogue(page);
 
-[executed on device: MacBook-Air-Urij.local (2a242882-f416-437f-8140-4f0d167a2840)]
+  const cards = page.locator('.place-card').filter({ hasText: 'mooon' });
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first().locator('.place-meta')).toContainText('3 адреса');
+  await cards.first().click();
+
+  const dialog = page.getByRole('dialog', { name: 'Окно DUO' });
+  await expect(dialog.getByRole('heading', { name: 'mooon' })).toBeVisible();
+  const branches = dialog.locator('.branch-list a');
+  await expect(branches).toHaveCount(3);
+  await expect(branches.nth(0)).toContainText('Minsk City Mall');
+  await expect(branches.nth(1)).toContainText('Dana Mall');
+  await expect(branches.nth(2)).toContainText('Palazzo');
+  await expect(dialog.locator('.detail-links a[href="https://mooon.by"]')).toBeVisible();
+});
+
+
+test('mooon branches render as three independent address points on the map', async ({ page }) => {
+  await mockCatalogApi(page);
+  await page.route('**/api/places*', route => route.fulfill({ json: [
+    { id: 'mooon-one', slug: 'mooon-minsk-city-mall', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Толстого, 1, ТРК Minsk City Mall', latitude: 53.889721, longitude: 27.545688, location_verified_at: null, level: 1, risk: 'good' },
+    { id: 'mooon-two', slug: 'mooon-dana-mall', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Петра Мстиславца, 11, ТРЦ Dana Mall, 3 этаж', latitude: 53.933625, longitude: 27.652157, location_verified_at: null, level: 1, risk: 'good' },
+    { id: 'mooon-three', slug: 'mooon-palazzo', city_slug: 'minsk', name: 'mooon', category: 'Кинотеатры', description: 'Кинотеатр сети mooon.', address: 'ул. Тимирязева, 74А, ТРЦ Palazzo, 3 этаж', latitude: 53.927294, longitude: 27.510648, location_verified_at: null, level: 1, risk: 'good' },
+  ] }));
+  await page.goto('/map');
+
+  const results = page.locator('.map-result');
+  await expect(results).toHaveCount(3);
+  await expect(page.locator('.map-results-head')).toContainText('3 точек');
+  await expect(page.locator('.map-result-grid')).toContainText('Minsk City Mall');
+  await expect(page.locator('.map-result-grid')).toContainText('Dana Mall');
+  await expect(page.locator('.map-result-grid')).toContainText('Palazzo');
+  // Map uses Leaflet's shared Canvas renderer (preferCanvas=true), not one SVG node per marker.
+  await expect(page.locator('.leaflet-overlay-pane canvas')).toHaveCount(1);
+  await expect(page.locator('.map-result-accuracy')).toHaveCount(3);
+  await expect(page.locator('.map-result-accuracy').first()).toContainText('Ориентир по адресу');
+});

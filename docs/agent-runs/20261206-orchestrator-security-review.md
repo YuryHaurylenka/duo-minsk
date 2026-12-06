@@ -42,5 +42,3 @@ No files were changed. No network or database access was performed.
 ## Follow-up status
 
 The findings were used to implement a follow-up hardening patch: loopback-only bind validation, process-group termination with bounded output draining, single-worker locking, stale-task recovery, and import-safe handler initialization. A follow-up read-only Security re-review was completed against commit `f38d1a8`: all three original findings passed by source inspection, with no new confirmed vulnerability. The reviewer could not rerun tests in its read-only sandbox; the local Mac run passed 13/13. See [Security re-review](20261206-orchestrator-security-rereview.md).
-
-[executed on device: MacBook-Air-Urij.local (2a242882-f416-437f-8140-4f0d167a2840)]

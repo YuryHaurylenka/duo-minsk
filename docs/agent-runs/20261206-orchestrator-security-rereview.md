@@ -31,5 +31,3 @@ Ran `python3 -m unittest discover -s ops/agent-orchestrator -p 'test_*.py' -v`: 
 ## Local verification cross-check
 
 The full focused suite was run on the Mac outside the read-only agent sandbox: **13/13 passed**. Python compilation and `git diff --check` also passed. The agent's inability to rerun tests was due to its read-only sandbox lacking a writable temporary directory, not an assertion failure.
-
-[executed on device: MacBook-Air-Urij.local (2a242882-f416-437f-8140-4f0d167a2840)]

@@ -273,3 +273,27 @@ def test_parse_source_does_not_duplicate_city_in_street_address(monkeypatch):
 
     assert parsed[0]["address"] == "ул. Козлова, 4А, Минск, Минская область"
     assert parsed[0]["price_min"] == parsed[0]["price_max"] == 12.0
+
+
+def test_parse_source_collapses_repeated_whitespace_in_addresses(monkeypatch):
+    event = {
+        "@type": "ScreeningEvent",
+        "name": "Whitespace normalization screening",
+        "startDate": "2026-12-10T19:00:00+03:00",
+        "location": {
+            "name": "Кинотеатр Мир",
+            "address": {
+                "streetAddress": "ул.   Козлова,    4А",
+                "addressLocality": "Минск",
+            },
+        },
+    }
+    response = SimpleNamespace(
+        text=f'<script type="application/ld+json">{json.dumps(event)}</script>',
+        raise_for_status=lambda: None,
+    )
+    monkeypatch.setattr(event_sync.requests, "get", lambda *args, **kwargs: response)
+
+    parsed = event_sync._parse_source("hubl-cinema", "https://hubl.by/minsk/kino")
+
+    assert parsed[0]["address"] == "ул. Козлова, 4А, Минск"

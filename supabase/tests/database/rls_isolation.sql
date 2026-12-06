@@ -63,6 +63,28 @@ BEGIN
   IF NOT has_function_privilege('authenticated', 'private.create_couple(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'authenticated must be able to execute private.create_couple';
   END IF;
+  IF has_function_privilege('anon', 'private.join_couple(text)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.join_couple(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Couple join RPC grants are not restricted to authenticated/service roles';
+  END IF;
+  IF has_function_privilege('anon', 'private.set_couple_member_preferences(uuid,jsonb)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'private.set_couple_member_preferences(uuid,jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Member preference RPC grants are not restricted to authenticated users';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'private' AND p.proname = 'join_couple'
+      AND p.prosecdef IS TRUE AND p.proconfig @> ARRAY['search_path=""']
+  ) THEN
+    RAISE EXCEPTION 'private.join_couple must be SECURITY DEFINER with an empty search_path';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'private' AND p.proname = 'set_couple_member_preferences'
+      AND p.prosecdef IS TRUE AND p.proconfig @> ARRAY['search_path=""']
+  ) THEN
+    RAISE EXCEPTION 'private.set_couple_member_preferences must be SECURITY DEFINER with an empty search_path';
+  END IF;
   IF to_regprocedure('public.create_couple(text)') IS NOT NULL OR to_regprocedure('public.join_couple(text)') IS NOT NULL THEN
     RAISE EXCEPTION 'Couple RPCs must not remain in the exposed public schema';
   END IF;
@@ -171,6 +193,61 @@ BEGIN
   IF visible_count <> 1 THEN RAISE EXCEPTION 'User A can see % couples; expected 1', visible_count; END IF;
   SELECT count(*) INTO visible_count FROM public.couple_members;
   IF visible_count <> 2 THEN RAISE EXCEPTION 'User A can see % memberships; expected 2', visible_count; END IF;
+
+  -- A member may leave their own couple, but must never remove their partner.
+  BEGIN
+    DELETE FROM public.couple_members
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND user_id = current_setting('duo.test.user_f')::uuid;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 0 THEN
+      RAISE EXCEPTION 'User A removed the other member from Couple A';
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.couple_members
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND user_id = current_setting('duo.test.user_f')::uuid
+  ) THEN
+    RAISE EXCEPTION 'Partner membership disappeared after unauthorized DELETE attempt';
+  END IF;
+  -- Member preferences are scoped to the caller, never to an arbitrary couple/member.
+  PERFORM private.set_couple_member_preferences(
+    current_setting('duo.test.couple_a')::uuid,
+    '{"interests":["Рестораны"],"avoid":[]}'::jsonb
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.couples
+    WHERE id = current_setting('duo.test.couple_a')::uuid
+      AND preferences #> ARRAY['members', current_setting('duo.test.user_a')] = '{"interests":["Рестораны"],"avoid":[]}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'User A could not save their own couple preferences';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.couples
+    WHERE id = current_setting('duo.test.couple_a')::uuid
+      AND preferences #> ARRAY['members', current_setting('duo.test.user_f')] IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'User A overwrote or populated the partner preferences';
+  END IF;
+  BEGIN
+    PERFORM private.set_couple_member_preferences(
+      current_setting('duo.test.couple_b')::uuid,
+      '{"interests":[],"avoid":[]}'::jsonb
+    );
+    RAISE EXCEPTION 'User A changed preferences for a couple they do not belong to';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM private.set_couple_member_preferences(
+      current_setting('duo.test.couple_a')::uuid,
+      '{"interests":["a","b","c","d","e","f","g","h"],"avoid":[]}'::jsonb
+    );
+    RAISE EXCEPTION 'Preference RPC accepted more than seven interests';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
   SELECT count(*) INTO visible_count FROM public.duo_date_plans;
   IF visible_count <> 1 THEN RAISE EXCEPTION 'User A can see % plans; expected 1', visible_count; END IF;
 
@@ -210,6 +287,24 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
+  -- The original creator is audit metadata and must not be reassigned by an editor.
+  BEGIN
+    UPDATE public.duo_date_plans
+      SET created_by = current_setting('duo.test.user_b')::uuid,
+          updated_by = current_setting('duo.test.user_a')::uuid
+      WHERE couple_id = current_setting('duo.test.couple_a')::uuid;
+    RAISE EXCEPTION 'User A reassigned the original date plan creator';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.duo_date_plans
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND created_by = current_setting('duo.test.user_a')::uuid
+      AND title = 'Fixture A'
+  ) THEN
+    RAISE EXCEPTION 'Date plan creator metadata changed unexpectedly';
+  END IF;
+
   DELETE FROM public.place_activity WHERE couple_id = current_setting('duo.test.couple_b')::uuid;
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 0 THEN RAISE EXCEPTION 'User A deleted % activity rows belonging to User B', affected; END IF;
@@ -218,6 +313,32 @@ BEGIN
     WHERE user_id = current_setting('duo.test.user_b')::uuid;
   GET DIAGNOSTICS affected = ROW_COUNT;
   IF affected <> 0 THEN RAISE EXCEPTION 'User A modified % personal activity rows belonging to User B', affected; END IF;
+
+  -- A successful UPDATE would be an ownership-transfer vulnerability.
+  -- RLS may reject it with insufficient_privilege or hide the row (0 affected rows).
+  BEGIN
+    UPDATE public.personal_place_activity
+      SET user_id = current_setting('duo.test.user_c')::uuid
+      WHERE user_id = current_setting('duo.test.user_a')::uuid;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 0 THEN
+      RAISE EXCEPTION 'RLS allowed User A to transfer personal activity to User C';
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  -- Couple C has no activity fixture and User A is not a member of it.
+  BEGIN
+    UPDATE public.place_activity
+      SET couple_id = current_setting('duo.test.couple_c')::uuid
+      WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+        AND updated_by = current_setting('duo.test.user_a')::uuid;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected <> 0 THEN
+      RAISE EXCEPTION 'RLS allowed User A to transfer couple activity to Couple C';
+    END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 
   BEGIN
     INSERT INTO public.duo_date_plans (couple_id, created_by, plan_date, title)
@@ -274,9 +395,25 @@ RESET ROLE;
 SET LOCAL ROLE duo_match_backend;
 SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_f'), true);
 SELECT set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_f'), 'role', 'authenticated')::text, true);
-DO $
+DO $test$
 DECLARE affected integer; mutual_count integer; own_vote boolean;
 BEGIN
+  -- Restore User A's own vote through User A's identity after the preceding
+  -- update-isolation assertion deliberately changed it to false.
+  PERFORM set_config('request.jwt.claim.sub', current_setting('duo.test.user_a'), true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_a'), 'role', 'authenticated')::text, true);
+  UPDATE public.duo_match_votes
+  SET liked = true
+  WHERE session_id = current_setting('duo.test.match_session_a')::uuid
+    AND place_slug = current_setting('duo.test.place_slug')
+    AND user_id = current_setting('duo.test.user_a')::uuid;
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 1 THEN
+    RAISE EXCEPTION 'First member could not restore their own Match vote';
+  END IF;
+  -- Now authenticate as the second member and update only their own vote.
+  PERFORM set_config('request.jwt.claim.sub', current_setting('duo.test.user_f'), true);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_f'), 'role', 'authenticated')::text, true);
   SELECT count(*) INTO mutual_count
   FROM public.duo_match_votes
   WHERE session_id = current_setting('duo.test.match_session_a')::uuid;
@@ -316,7 +453,7 @@ BEGIN
   IF own_vote IS DISTINCT FROM TRUE THEN
     RAISE EXCEPTION 'Second member cannot read their own Match vote';
   END IF;
-END $;
+END $test$;
 
 RESET ROLE;
 SET LOCAL ROLE authenticated;
@@ -339,6 +476,32 @@ BEGIN
     RAISE EXCEPTION 'Cross-couple update changed User B data';
   END IF;
 END $$;
+
+-- The second member of Couple A can edit the shared plan without rewriting its creator.
+SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_f'), true);
+SELECT set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_f'), 'role', 'authenticated')::text, true);
+DO $test$
+DECLARE affected integer;
+BEGIN
+  UPDATE public.duo_date_plans
+  SET title = 'Edited by second member',
+      updated_by = current_setting('duo.test.user_f')::uuid
+  WHERE couple_id = current_setting('duo.test.couple_a')::uuid;
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 1 THEN
+    RAISE EXCEPTION 'Second couple member could not edit the shared date plan';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.duo_date_plans
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND created_by = current_setting('duo.test.user_a')::uuid
+      AND updated_by = current_setting('duo.test.user_f')::uuid
+      AND title = 'Edited by second member'
+  ) THEN
+    RAISE EXCEPTION 'Second-member edit changed creator metadata or failed to record editor';
+  END IF;
+END $test$;
 
 -- A user who already belongs to a couple cannot join another one.
 SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_a'), true);
@@ -381,7 +544,37 @@ BEGIN
   IF NOT blocked THEN RAISE EXCEPTION 'A third member joined a full couple'; END IF;
 END $$;
 
+-- A member may leave their own couple, but cannot remove the partner.
 RESET ROLE;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', current_setting('duo.test.user_a'), true);
+SELECT set_config('request.jwt.claims', json_build_object('sub', current_setting('duo.test.user_a'), 'role', 'authenticated')::text, true);
+DO $test$
+DECLARE affected integer;
+BEGIN
+  DELETE FROM public.couple_members
+  WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+    AND user_id = current_setting('duo.test.user_a')::uuid;
+  GET DIAGNOSTICS affected = ROW_COUNT;
+  IF affected <> 1 THEN
+    RAISE EXCEPTION 'A member could not leave their own couple';
+  END IF;
+END $test$;
+
+-- Verify partner retention as the privileged test role: the leaver no longer
+-- has SELECT visibility into the couple after deleting their own membership.
+RESET ROLE;
+DO $test$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.couple_members
+    WHERE couple_id = current_setting('duo.test.couple_a')::uuid
+      AND user_id = current_setting('duo.test.user_f')::uuid
+  ) THEN
+    RAISE EXCEPTION 'Partner membership was removed when the other member left';
+  END IF;
+END $test$;
+
 SET LOCAL ROLE anon;
 DO $$
 DECLARE city_count integer;

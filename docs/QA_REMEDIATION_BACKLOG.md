@@ -295,3 +295,110 @@
 - [x] startDate/endDate проходят единый parser; невалидные даты отбрасываются.
 - [x] Добавлены backend regression tests для naive Minsk time, UTC offset, invalid values и полного ScreeningEvent.
 - [!] Это исправляет нормализацию времени, но не доказывает live Hubl JSON-LD ingestion: фактическая разметка Hubl всё ещё должна быть проверена на backend Preview.
+
+
+## RLS integration test syntax audit (6 декабря 2026)
+
+- [x] Исправлен некорректный dollar-quote в `supabase/tests/database/rls_isolation.sql`: `DO $test$ ... END $test$;`.
+- [x] Добавлен backend regression test, проверяющий корректность dollar-quote delimiters во всех SQL-файлах Supabase и отклоняющий одиночный `$`.
+- [x] Regression test: 2 passed.
+- [x] PostgreSQL parser (`pglast`) принял все 48 SQL migrations/tests.
+- [x] CI выводит GitHub Actions warning `RLS integration unverified`, если секрет подключения отсутствует; зелёный job больше не выглядит как подтверждение RLS.
+- [!] Это подтверждает SQL outer syntax и баланс dollar-quote delimiters, но не исполняет PL/pgSQL тела и не заменяет тест на реальном Supabase PostgreSQL.
+- [ ] Обеспечить `DUO_RLS_TEST_DATABASE_URL` в защищённом CI environment и добиться фактического запуска `rls_isolation.sql`; отсутствие секрета должно оставаться статусом «не проверено».
+
+
+## Live RLS CI: disposable PostgreSQL runner (6 декабря 2026)
+
+- [x] Добавлен test-only schema baseline `supabase/tests/database/bootstrap_schema.sql`, построенный по разрешённой read-only инспекции структуры Primary DB; production rows и secrets не экспортируются.
+- [x] Добавлен `scripts/run_rls_integration.sh`: bootstrap → security migration → `rls_isolation.sql`; все fixture-изменения находятся внутри тестовых транзакций.
+- [x] CI обновлён на одноразовый PostgreSQL 17.12 service container; для RLS suite больше не нужен внешний `DUO_RLS_TEST_DATABASE_URL` secret или отдельная облачная тестовая БД.
+- [ ] Дождаться CI на коммите с новым runner и подтвердить, что полный RLS suite завершился успешно, а не skipped.
+- [!] Disposable PostgreSQL baseline моделирует необходимые DUO schema/roles/auth.uid/RLS поведение, но не является полным hosted Supabase Auth stack; отдельные Preview/hosted Auth проверки остаются обязательными.
+- [x] Primary DB использовалась только для чтения метаданных таблиц, колонок, constraints, RLS policies и функций. Никаких записей, миграций, настроек или deploy-операций в Primary/Production не выполнялось.
+
+## RLS ownership-transfer regression correction (6 декабря 2026)
+
+- [x] Повторная проверка выявила инвертированные assertions в двух новых SQL attack cases: прежний вариант принимал успешный перенос personal activity и couple activity как допустимый результат.
+- [x] Исправлено: успешный UPDATE теперь приводит к явному падению теста; 0 изменённых строк (RLS USING) или `insufficient_privilege` (RLS WITH CHECK) считаются корректной блокировкой.
+- [x] Для personal activity используется User C без существующей записи, чтобы уникальный индекс не маскировал отсутствие RLS.
+- [x] Для couple activity используется Couple C без activity fixture, в которой User A не состоит, чтобы конфликт уникальности не маскировал отсутствие RLS.
+- [x] Добавлены два backend regression tests, фиксирующие направление assertions и тестовые цели.
+- [!] Это исправляет логику SQL-проверок, но live execution на Supabase-compatible PostgreSQL по-прежнему не подтверждён: нет отдельной тестовой БД и `DUO_RLS_TEST_DATABASE_URL`.
+
+
+## Shared date-plan creator integrity (6 декабря 2026)
+
+- [x] Статический аудит выявил, что RLS policy для UPDATE проверяла couple membership и `updated_by`, но не защищала `created_by` от подмены.
+- [x] Добавлена миграция `20261206000100_prevent_plan_creator_reassignment.sql`: BEFORE UPDATE trigger запрещает менять автора плана с SQLSTATE `42501`; оба участника по-прежнему могут редактировать остальные поля и указывать собственного `updated_by`.
+- [x] RLS integration script содержит attack case на попытку заменить автора и проверяет, что исходный `created_by` сохранился.
+- [x] Backend regression test фиксирует trigger, SQLSTATE и сценарий атаки.
+- [!] Миграция не применялась к Primary/Production; live PostgreSQL RLS и trigger execution требуют отдельной disposable Supabase-compatible test DB.
+
+
+## Shared date-plan editor positive-path coverage (6 декабря 2026)
+
+- [x] Добавлен положительный SQL integration case для второго участника пары: User F редактирует общий план Couple A, меняет title и записывает собственный `updated_by`.
+- [x] Проверяется, что `created_by` остаётся User A, а `updated_by` становится User F после успешного UPDATE.
+- [x] Добавлен backend regression test, фиксирующий субъект второго участника, успешное изменение одной строки и обе audit identity.
+- [!] Это расширяет проверку сценария в SQL suite, но не означает, что он уже выполнен на PostgreSQL: live RLS integration остаётся unverified до появления отдельной disposable test DB.
+
+
+## Couple membership DELETE isolation (6 декабря 2026)
+
+- [x] Обнаружен P0-риск для проверки: authenticated имеет прямой SQL DELETE grant на `public.couple_members`, поэтому безопасность полностью зависит от row-level DELETE policy.
+- [x] Добавлен SQL attack case: User A пытается удалить членство User F из Couple A; допустимы только 0 изменённых строк или `insufficient_privilege`.
+- [x] После атаки проверяется, что членство User F всё ещё существует.
+- [x] Добавлен backend regression test, фиксирующий субъект, цель и направление assertion.
+- [!] Это добавляет проверку в integration suite, но не подтверждает реальное поведение policy до запуска на отдельной disposable PostgreSQL/Supabase БД.
+
+## Privileged RPC and Match-role hardening audit (6 декабря 2026)
+
+- [x] Повторно проверены migration definitions для `private.join_couple` и `private.set_couple_member_preferences`: SECURITY DEFINER, пустой `search_path`, проверка `auth.uid()` и членства пары, явные EXECUTE grants.
+- [x] Проверена цепочка ролей Match: `duo_match_backend` — NOLOGIN/INHERIT, получает authenticated membership; browser role лишён прямого доступа к candidates/votes; `duo_api` может принять роль на транзакцию Match endpoint.
+- [x] В live RLS suite добавлены проверки `has_function_privilege`, `pg_proc.prosecdef` и пустого `search_path` для privileged RPCs.
+- [x] Добавлены backend static regression tests для миграций, role grants и runtime role switching.
+- [!] Это статические и SQL integration assertions; фактическое исполнение на disposable Supabase PostgreSQL остаётся непроверенным до восстановления полного test baseline.
+
+## Couple member-preferences RPC isolation (6 декабря 2026)
+
+- [x] Добавлен live SQL positive path: участник сохраняет только собственный preferences JSON под `preferences.members[auth.uid()]`.
+- [x] Проверяется, что запись не создаёт/не перезаписывает preferences второго участника.
+- [x] Добавлены negative cases: нельзя изменить preferences чужой пары; payload с более чем 7 interests отклоняется SQLSTATE `22023`.
+- [x] Добавлен backend static regression test для направлений и результатов integration assertions.
+- [!] Live выполнение остаётся непроверенным без disposable Supabase-compatible schema.
+
+## Couple self-leave positive path (6 декабря 2026)
+
+- [x] Дополнен RLS suite положительным сценарием: пользователь удаляет только собственное членство в паре.
+- [x] Проверяется, что DELETE затронул ровно одну строку и второй участник остался в `couple_members`.
+- [x] Добавлен backend regression test, фиксирующий actor/target и ожидаемую cardinality.
+- [!] Live PostgreSQL execution остаётся заблокирован отсутствием полного disposable test baseline.
+
+## Local PostgreSQL function/trigger runtime probes (6 декабря 2026)
+
+- [x] На изолированном PostgreSQL 17.12 контейнере применена фактическая migration `20261121173259_validate_couple_member_preferences.sql` поверх минимального mock Auth/table schema; проверены успешная запись собственного preferences, отказ для чужой пары, сохранность partner JSON и отклонение 8 interests с SQLSTATE `22023`; транзакция завершена `ROLLBACK`.
+- [x] На том же изолированном контейнере применена фактическая migration `20261206000100_prevent_plan_creator_reassignment.sql`; проверено, что второй участник может изменить title/`updated_by`, а попытка изменить `created_by` завершается `42501`; тестовые данные откачены.
+- [!] Это локальные runtime probes тел функций/триггера на минимальной схеме, а не полное доказательство Supabase RLS, ролей и Auth integration. Полный suite остаётся заблокирован отсутствием воспроизводимого начального schema baseline.
+
+## Match mutual-vote RLS fixture correction (6 декабря 2026)
+
+- [x] Исправлена последовательность live SQL suite: после negative/positive update-isolation проверки голос User A восстанавливается через JWT identity самого User A, затем User F обновляет только собственный голос.
+- [x] Добавлен backend static regression test, который фиксирует смену actor identity и positive update обоих собственных голосов до mutual-match assertion.
+- [!] Это исправление тестовой последовательности, не изменение production RLS policies.
+
+ 
+## Couple self-leave RLS assertion context correction (6 декабря 2026)
+
+- [x] Исправлена проверка сохранности второго участника после self-leave: до выхода SELECT policy разрешает видеть членов пары, но после выхода удаливший себя пользователь больше не имеет такой видимости.
+- [x] Сам DELETE и проверка ROW_COUNT = 1 остаются под ролью authenticated; проверка наличия партнёра перенесена в отдельный assertion под привилегированной тестовой ролью после RESET ROLE.
+- [x] Backend static regression test фиксирует разделение actor-context и privileged postcondition.
+- [!] Это тестовый контекстный баг, а не проблема RLS политики удаления.
+
+## Latest CI finding — 6 December 2026
+
+- [x] Disposable PostgreSQL 17 service starts in GitHub Actions; the test-only schema bootstrap executes through its fixture inserts and reaches `COMMIT`.
+- [ ] CI run #473 exposed a stray local-device diagnostic line appended after `COMMIT` in `supabase/tests/database/bootstrap_schema.sql`. PostgreSQL attempted to execute the diagnostic as SQL and stopped with a syntax error at line 745. The line has been removed in the current branch; a fresh CI run must confirm the complete bootstrap, migration, and RLS suite.
+- [x] In the same run, backend pytest completed successfully, frontend dependency audit/unit tests/build passed, and browser smoke tests passed. The backend job is still red because the subsequent RLS integration step failed.
+- [ ] Do not mark live RLS as verified until a fresh run on the corrected head completes all RLS assertions successfully. This isolated harness is not a full hosted Supabase Auth E2E test.
+- Safety: no Primary/Production database, credentials, settings, or deployments were used or changed.

@@ -3,7 +3,7 @@
 > Единое обязательное ТЗ для доведения DUO до публичного production-релиза. Этот документ имеет приоритет над разрозненными списками улучшений. Выполнение идёт итерациями: аудит → изменение → автоматические проверки → Preview → повторный аудит → запись результата. Нельзя отмечать критерий выполненным только потому, что код написан или сборка стала READY.
 
 **Продукт:** DUO — сервис поиска мест и планирования досуга в Минске для одного человека или пары.  
-**Текущая ветка:** `feat/duo-editorial-redesign-performance`  
+**Текущая рабочая ветка аудита:** `fix/rls-test-dollar-quote` (PR #72); другие продуктовые ветки не считать источником статуса этой проверки.  
 **Production:** не менять до отдельного явного разрешения владельца.  
 **Релизный принцип:** никаких выдуманных данных, фиктивных успешных состояний или скрытых ошибок.
 
@@ -72,6 +72,15 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] CORS ограничен известными доменами, нет wildcard с credentials.
 - [ ] Авторизация и права доступа проверяются сервером, а не только скрытием кнопок.
 - [ ] RLS включён на пользовательских и парных данных; есть тесты чтения/изменения чужих записей.
+  - [ ] Отдельно проверено, что authenticated не может переприсвоить `personal_place_activity.user_id` или перенести `place_activity.couple_id`; успешный UPDATE в этих attack cases обязан валить тест.
+  - [ ] Couple membership DELETE: участник не может удалить строку второго участника из `public.couple_members`; тест допускает только 0 изменённых строк или `insufficient_privilege` и проверяет, что партнёр остался в паре.
+  - [ ] Положительный DELETE-сценарий подтверждает, что пользователь может удалить только собственное членство, ровно одна строка удалена, а второй участник остаётся в паре.
+  - [ ] Couple SECURITY DEFINER RPCs (`join_couple`, `set_couple_member_preferences`) находятся в непубличной `private` schema, используют пустой `search_path`, проверяют `auth.uid()`/membership и имеют явные EXECUTE grants; live integration проверяет privileges и `pg_proc` security metadata.
+  - [ ] `set_couple_member_preferences` изменяет только JSON-путь текущего `auth.uid()` внутри его пары; live test подтверждает positive path, отказ для чужой пары, сохранность preferences партнёра и отклонение некорректного/слишком большого payload.
+  - [ ] Автор общего `duo_date_plans` неизменяем: оба участника могут редактировать план, но `created_by` нельзя подменить; `updated_by` обязан соответствовать текущему пользователю.
+  - [ ] Положительный сценарий проверяет, что второй участник пары может изменить поля общего плана и установить собственный `updated_by`, при этом `created_by` остаётся исходным автором.
+- [ ] Все Supabase migrations и RLS integration scripts проходят PostgreSQL syntax/delimiter validation; полный RLS suite реально выполняется в CI на одноразовой PostgreSQL 17 базе, созданной из версионируемого test-only schema baseline; пропуск/отсутствие выполнения явно считается непроверенным RLS.
+- [ ] RLS CI не использует Primary/Production URL, credentials или пользовательские строки; baseline содержит только схему, роли, политики, grants и тестовые fixtures. Это проверяет воспроизводимые SQL/RLS-поведения DUO, но не эмулирует весь hosted Supabase Auth.
 - [ ] Проверены IDOR, mass assignment, SQL injection, XSS, CSRF-поведение и открытые redirect URL.
 - [ ] Валидация и ограничения длины/типа входных данных действуют на backend.
 - [ ] Rate limit для регистрации, входа, AI generation, приглашений и публичных API.
@@ -229,6 +238,13 @@ DUO должен быть полноценным сервисом, которы�
 
 ---
 
+### RLS integration test environment
+
+- CI обязан поднимать одноразовый PostgreSQL 17 service container и выполнять `scripts/run_rls_integration.sh` с `supabase/tests/database/bootstrap_schema.sql` и актуальными security migrations.
+- Для этого не требуется `DUO_RLS_TEST_DATABASE_URL` repository secret: connection string указывает только на ephemeral GitHub Actions service, уничтожаемый после job.
+- `bootstrap_schema.sql` — test-only schema baseline, собранный из разрешённой read-only проверки структуры Primary DB; он не является production migration и не содержит production rows/secrets.
+- Успешный прогон такого набора подтверждает SQL и проверяемые RLS-политики на disposable PostgreSQL, но не заменяет отдельные end-to-end проверки hosted Supabase Auth/Preview.
+
 ## 6. Автоматизация качества и обязательный цикл каждой итерации
 
 ### Перед изменениями
@@ -328,3 +344,29 @@ DUO должен быть полноценным сервисом, которы�
 | mooon map pins | `af4b79c` + follow-up | Три филиала mooon имеют координаты зданий ТРЦ и показываются на карте как ориентировочные точки; тесты проверяют адреса/координаты и `location_verified=false` | Preview latest HEAD будет пересобран; CI ждёт запуска | Это координаты адресных зданий, не точные входы; остальные кинотеатры без координат остаются вне карты |
 
 **Текущая позиция:** DUO ещё не объявляется production-ready. Последняя итерация киноафиши добавила группировку фильма по сеансам и расширила seed до 25 подтверждённых кино-площадок Минска (KinoBest/Hubl); координаты и рейтинги не выдумывались. CI #392: backend и frontend build/unit/audit прошли, Playwright ещё выполняется; CI #393 для последнего набора каталога ожидает запуска. Live Hubl HTML ingestion и импорт seed в подключённую БД не подтверждены. CI #377 подтвердил backend 148 passed, frontend build/unit/audit и Playwright 25 passed. Добавлены seed integrity и API contract tests; неполные seed photo URLs больше не импортируются. CI #368 подтвердил 25 Playwright тестов, backend и frontend build/unit/audit. Preview API возвращает 150 мест и 35 событий, но фото с полной атрибуцией есть только у 7 мест; AI provider в Preview недоступен. В репозитории уже есть полезная база автоматизации (20 browser smoke тестов и CI для backend/frontend), поэтому задача — расширить существующие тесты до полного релизного покрытия, а не создавать параллельный тестовый стек. Документ является обязательным планом, а прогресс отражается только по проверенным результатам.
+
+
+### 2.2.1 Изолированная RLS-проверка в CI и hosted Supabase E2E (P0)
+
+**Рабочий режим CI (реализован, но требует зелёного актуального запуска):**
+
+- [x] GitHub Actions поднимает временный PostgreSQL 17 service внутри hosted runner; база существует только на время job и автоматически уничтожается после завершения.
+- [x] CI не требует локального Docker, постоянного контейнера, отдельной облачной БД или `DUO_RLS_TEST_DATABASE_URL` secret.
+- [x] RLS regression harness запускается через `scripts/run_rls_integration.sh` с одноразовой схемой и тестовыми fixtures.
+- [ ] Подтвердить полный зелёный запуск текущего PR после последних исправлений.
+
+**Ограничение покрытия, не считать закрытым P0:**
+
+- Текущий bootstrap — изолированный regression harness на PostgreSQL, а не полный schema snapshot Supabase и не hosted Supabase Auth.
+- Его успешное выполнение подтверждает только те RLS/security invariants, которые явно представлены в harness; оно не доказывает соответствие всех production policies, grants, triggers, functions и Auth lifecycle.
+- [ ] Подготовить отдельный reviewed schema baseline, сверенный с разрешённым read-only просмотром Primary DB; не экспортировать production rows или secrets.
+- [ ] После появления полного baseline добавить hosted Supabase-compatible/Auth E2E на отдельном disposable test project с отдельными тестовыми credentials.
+- Primary/Production DB запрещено использовать для автоматизированных writes, fixtures или CI. Не добавлять её URL в secrets.
+
+
+### 2.2.2 Защита членства в паре (P0)
+
+- [ ] Участник пары не может удалить членство другого участника через прямой DELETE в `public.couple_members`; проверяется как отсутствие затронутых строк, так и отказ `insufficient_privilege`.
+- [ ] После запрещённой попытки второй участник остаётся в паре.
+- [ ] Сценарий выполняется под ролью `authenticated` с JWT claim атакующего пользователя; privileged fixture setup не считается доказательством RLS.
+- [ ] Live PostgreSQL RLS integration должна выполнить сценарий на отдельной disposable Supabase-compatible БД.

@@ -296,6 +296,15 @@ def test_update_plan_requires_version_token(client, db):
     db.scalar.assert_not_called()
 
 
+def test_update_plan_rejects_timezone_naive_version_token(client, db):
+    response = client.patch(f"/api/plans/{uuid4()}", json={
+        "expected_updated_at": "2026-11-21T18:00:00", "title": "No timezone"
+    })
+    assert response.status_code == 422
+    assert "expected_updated_at must include a timezone" in str(response.json()["detail"])
+    db.scalar.assert_not_called()
+
+
 def test_update_plan_rejects_empty_patch(client, db):
     plan = SimpleNamespace(id=uuid4())
     db.scalar.side_effect = [membership(), plan]

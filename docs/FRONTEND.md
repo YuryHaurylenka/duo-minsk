@@ -24,17 +24,23 @@ Vite proxies `/api` requests to `http://127.0.0.1:8000`. The dev server binds to
 
 Vercel keeps the FastAPI framework for API functions and runs `npm ci && npm run build` before deployment. Vite writes the SPA entry point and hashed static assets to `public/`; the existing Python API remains in `main.py` and `backend/`.
 
+Before each build, `scripts/clean-generated-assets.js` validates every entry in `public/assets/` against the Vite hashed-output naming contract and fails closed if an unknown or hand-maintained file is present. It deletes only validated generated bundles plus the generated `public/index.html`; it never recursively deletes the assets directory. Hand-maintained files stay outside `public/assets/` (for example `duo-features.js`, `minsk-auth.js`, and `favicon.ico` at the public root). Vite keeps `emptyOutDir: false` because `public/` also contains those non-generated root files. Unit tests cover preservation and fail-closed behavior.
+
 ## Continuous integration
 
-Every push and pull request targeting `main` runs three independent checks:
+Every push to `main` and every pull request (including PRs targeting non-main feature branches) runs three independent checks:
 
 - **Backend tests:** install the pinned Python dependencies and run the Pytest suite.
 - **Frontend production build:** install the lockfile-exact npm dependencies with `npm ci`, run `npm audit --omit=dev`, execute frontend unit tests, and run `npm run build`.
 - **Browser smoke tests:** install Chromium and exercise the main discovery flows, photo attribution and honest image fallbacks with Playwright.
 
-PostgreSQL RLS isolation tests run when the optional `DUO_RLS_TEST_DATABASE_URL` GitHub secret is configured. The frontend build and browser smoke jobs do not need production credentials.
+The backend CI job starts an ephemeral PostgreSQL 17 service and sets `DUO_RLS_TEST_DATABASE_URL` to that job-local database for the RLS integration script. This is not a repository secret and must never point to Primary/Production. The frontend build and browser smoke jobs do not need production credentials.
 
-## Visual system (2026)\n\nThe current art direction uses warm paper, deep forest navigation, a vermilion accent, Manrope interface typography and DM Serif Display editorial headlines. Motion is CSS-first and respects reduced-motion preferences. See [the redesign brief](PRODUCT_REDESIGN_SPEC.md).\n\n## Current interface areas
+## Visual system (2026)
+
+The current art direction uses warm paper, deep forest navigation, a vermilion accent, Manrope interface typography and DM Serif Display editorial headlines. Motion is CSS-first and respects reduced-motion preferences. See [the redesign brief](PRODUCT_REDESIGN_SPEC.md).
+
+## Current interface areas
 
 - Discovery: curated categories, city updates, events and place cards
 - Date planner: date, mood, couple budget and event-aware suggestions
@@ -52,10 +58,12 @@ PostgreSQL RLS isolation tests run when the optional `DUO_RLS_TEST_DATABASE_URL`
 - Analytics are derived from saved activity. They are not synthetic sample metrics.
 - Current place-card photos are category-level editorial imagery unless a place provides its own `image_url`; they should not be presented as verified venue photographs.
 
-## Quality checks (2026-11-27)
+## Quality checks (historical snapshot: 2026-11-27)
 
-- GitHub Actions validation: 99 backend tests passed; frontend unit tests and production build passed; Chromium browser smoke tests passed. The production dependency audit (`npm audit --omit=dev`) found 0 vulnerabilities.
-- The production dependency audit (`npm audit --omit=dev`) found 0 vulnerabilities. This does not suppress the separately documented development-toolchain advisory.
+> The metrics below describe the repository/Preview state on that date. They are historical evidence, not current branch or Production status. See PROJECT_STATUS.md and the dated agent-run report for current local/GitHub evidence.
+
+- Historical GitHub Actions validation: 99 backend tests passed; frontend unit tests and production build passed; Chromium browser smoke tests passed.
+- Historical production dependency audit reported 0 vulnerabilities.
 - Live preview smoke checks returned HTTP 200 for health, database readiness, cities, places, events, updates, and the SPA entry point.
 - Live catalog: 182 active places, 60 scheduled events (59 upcoming and 1 currently running), and 7 city updates.
 - Catalog integrity: no empty descriptions or addresses, no missing place source URLs, no duplicate normalized active names, and no out-of-range coordinates. One active place still has no verified coordinates; it is intentionally not assigned an estimate.
@@ -63,12 +71,14 @@ PostgreSQL RLS isolation tests run when the optional `DUO_RLS_TEST_DATABASE_URL`
 - Photo integrity: all 18 active venue photos have a stored source, author, license label, and license URL. Other places use the labelled category placeholder instead of unrelated stock photography.
 - The API filters events by their end time. A maintenance pass also moved 12 already-ended Hubl sessions out of the `scheduled` state; they are no longer counted as upcoming.
 
-### Development-toolchain advisory
+### Dependency audit (2026-12-06)
 
-The full development dependency audit still reports the upstream picomatch ReDoS advisory (GHSA-fc5q-39xc-vjpf) through Vite's build-time glob dependencies. As of 2026-11-18, the npm registry still serves picomatch 4.0.7 and has no 4.0.8 release; the upstream fix discussion remains open. This dependency is not part of the deployed browser bundle. The Vite development server is bound to loopback (`127.0.0.1`) and should not be exposed to untrusted networks. Re-run the full audit and upgrade picomatch as soon as an official fixed release is available.
-
-References: [GitHub advisory](https://github.com/advisories/GHSA-fc5q-39xc-vjpf), [upstream issue](https://github.com/micromatch/picomatch/issues/247).
+A fresh local dependency audit on 2026-12-06 reported **zero vulnerabilities** in both the full dependency tree and the production-only dependency set (`npm audit --json` and `npm audit --omit=dev --json`). This is evidence for the current lockfile only; CI must repeat the audit against the exact PR head SHA. The Vite development server is bound to loopback (`127.0.0.1`) and should not be exposed to untrusted networks.
 
 ### Supavisor / Psycopg transaction-pooler fix
 
 Production browser testing exposed intermittent HTTP 500 responses from database-backed endpoints. Vercel runtime logs showed Psycopg configured with prepare_threshold=0, causing immediate server-side prepared statements, followed by DuplicatePreparedStatement and InvalidSqlStatementName when Supavisor transaction mode reassigned backend sessions. The SQLAlchemy engine now passes prepare_threshold=None, which disables Psycopg prepared statements as required by Supavisor transaction mode. A regression test protects this setting. This follows the current [Supabase guidance for Psycopg](https://supabase.com/kb/troubleshooting/disabling-prepared-statements-qL8lEL) and [Psycopg connection documentation](https://www.psycopg.org/psycopg3/docs/advanced/prepare.html).
+
+## Build artifact hygiene gate
+
+Vite currently writes its generated client to repository-root `public/`; that output is served directly, including `/assets/`. The local build now validates the hashed-output allowlist, fails closed on unknown files, removes only recognized generated bundles, and verifies that every emitted `src`/`href` reference beginning with `/assets/` exists while preserving required root static files. Unit tests cover cleanup and verification. Local build/unit evidence is recorded in PROJECT_STATUS; CI for this branch and deployed stale-URL 404 behavior remain open release gates. Generated output is a deployment artifact in the current Vercel/FastAPI topology, not application source.

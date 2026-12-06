@@ -1,70 +1,75 @@
-# DUO Codex Agent Workflow
+# DUO agent workflow and evidence contract
 
-## What is configured
+_Last reviewed: 6 December 2026_
 
-Project-scoped Codex roles live in `.codex/agents/` and are registered in `.codex/config.toml`.
+This document defines what project agent configuration and task evidence mean. Configuration makes a role available; it does not prove that the role was assigned, that a process started, or that work was delivered.
 
-| Role | Main responsibility | File access |
+## Configured roles and capacity
+
+The project registry is `.codex/config.toml`; role instructions live under `.codex/agents/`.
+
+| Role | Profile | Scope |
 |---|---|---|
-| Architect | Architecture map, design risks, implementation plans | Read-only |
-| Backend | FastAPI, domain logic, SQLAlchemy, backend tests | Scoped implementation |
-| Security | Auth, RLS, grants, authorization, threat review | Read-only |
-| QA | User journeys, regression risks, reproducible defects | Read-only |
-| AI/Product | Grounded AI planner, recommendation quality, evaluation | Scoped implementation |
+| Architect | `.codex/agents/architect.toml` | Read-only architecture analysis and design risks |
+| Backend | `.codex/agents/backend.toml` | Scoped FastAPI, domain, persistence, and backend test implementation |
+| Security | `.codex/agents/security.toml` | Read-only application/database security review |
+| QA | `.codex/agents/qa.toml` | Read-only journey, regression, and test coverage investigation |
+| AI-Product | `.codex/agents/ai_product.toml` | Grounded recommendation behavior, evaluation, and fallback |
+| Frontend | `.codex/agents/frontend.toml` | Scoped React/Vite implementation and frontend tests |
 
-The project config allows up to four spawned agents at once. Roles are specialized instructions, not separate paid accounts or independent unlimited model subscriptions. Their usage is subject to the Codex account/workspace limits.
+The configured limit is four concurrent threads per session. There are six role profiles, so not all roles run on every task. Architect, Security and QA are read-only reviewers; Backend and Frontend are scoped code implementers; AI-Product owns product/AI evaluation and may implement only when its task explicitly assigns a bounded code scope. A coordinator assigns only the roles needed for the task; configured roster membership is not execution evidence. Project agent settings do not expand permissions beyond the parent session. No role may deploy, merge, or access/write the Primary DB.
 
-## Activation
+## Delivery states: do not collapse them
 
-1. Merge the base RLS/CI PR #72 into `main`.
-2. Retarget this agent-setup PR (#73) to `main` after #72 is merged, then review and merge it.
-3. Pull the updated repository locally.
-4. Open the repository in Codex.
-5. Review and trust the project when Codex prompts. Project-scoped config is not loaded for an untrusted project.
-6. Reload/restart the Codex session so the project instructions and agent definitions are discovered.
-7. Ask Codex to list the available project agents or delegate a bounded task to a named role.
+Report each state separately and support it with its own evidence:
 
-## Example prompts
+1. **Configured** — role and profile path exist in the checked-out registry.
+2. **Assigned** — a task/run manifest names that role, scope, and acceptance criteria.
+3. **Process started** — a process/session identifier and start timestamp are recorded.
+4. **Completed** — the process ended with an exit status and a saved result. A process log alone may be incomplete.
+5. **Code changed** — a reviewed diff identifies changed paths and requirement mapping.
+6. **Tested** — exact command, environment, exit code, output/artifact, and tested commit SHA are recorded. Local checks are not GitHub CI.
+7. **Committed** — Git records a commit SHA containing the change.
+8. **Pushed** — the remote branch is confirmed at that SHA.
+9. **PR opened** — a GitHub PR URL/state is obtained from a refreshed GitHub API snapshot.
+10. **CI passed** — named checks and run IDs conclude successfully for the exact PR head SHA.
+11. **Merged** — GitHub records the merge and the merge SHA is verified on the target branch.
+12. **Deployed** — deployment evidence identifies environment, status, and deployed SHA. A Preview is not Production.
 
-Architecture audit:
+Missing evidence is `unknown` or `not verified`, never an inferred success. There is no auto-merge or auto-deploy. Merge and Production release require explicit owner approval; deployment also requires separate explicit authorization under repository safety rules.
 
-```text
-Use the architect agent to map the current DUO backend and database architecture.
-Do not edit files. Return the 10 highest-risk gaps with evidence and acceptance criteria.
-```
+## PR, merge and release ownership
 
-Security audit:
+- Backend/Frontend implementers change code and tests only inside their assigned scope. Architect, Security and QA provide independent reviews; AI-Product owns product/AI evaluation and only implements when explicitly assigned.
+- The coordinator consolidates the diff, runs the final checks, creates the commit, pushes the branch and opens/updates a Draft PR when the task explicitly authorizes publication. The coordinator refreshes GitHub API state and ties CI checks to the exact PR head SHA.
+- Agents do not merge PRs. The repository owner reviews the PR and explicitly approves merge. Production deployment is a separate action requiring separate explicit authorization.
+- A Draft PR is the default hand-off; it is not evidence of CI success, merge or deployment.
 
-```text
-Use the security agent to audit authorization and RLS paths.
-Read-only only. Do not connect to Supabase Primary DB or run SQL against it.
-Return confirmed findings separately from hypotheses.
-```
+## Required run manifest
 
-QA audit:
+Maintain one durable manifest per run/task under `docs/agent-runs/<date>-<run-id>.json` plus a human-readable `.md` synthesis beside it. Full process logs may remain local in the dashboard run directory, but the committed manifest and synthesis must preserve role assignments, exit codes, changed files, test evidence, commit/push/PR/CI/merge/deploy state. The manifest must include:
 
-```text
-Use the QA agent to map the critical user journeys and identify missing E2E coverage.
-Do not edit files or mutate any database.
-```
+- Run ID and task ID; exact specification path/revision (commit SHA or content hash); acceptance criteria and forbidden scope/actions.
+- Assigned roles and exact profile paths; process/session IDs; start/end timestamps; exit status; output/report paths.
+- Changed file paths and diff/review references.
+- Exact test commands, environment, results/exit codes, artifacts, and the commit SHA each result covers.
+- Commit SHA; push state and remote SHA; PR URL/state; GitHub API snapshot timestamp/source/errors.
+- CI workflow/run/check IDs, conclusions, and tested head SHA; Preview URL/status/SHA where applicable.
+- Merge state/SHA; deployment environment/status/SHA and owner approval reference.
+- Per-criterion links to implementation, tests, reviewer, PR, and CI evidence, or explicit `not_run`/`unknown` reason.
 
-Implementation after review:
+Keep evidence records append-only or versioned so status changes remain auditable. Never place secrets, tokens, private user data, or connection strings in manifests.
 
-```text
-Use the backend agent for the single approved task [describe task].
-Work only on the assigned scope, add tests, and report exact commands and results.
-Do not deploy, merge, or access Supabase Primary DB.
-```
+## GitHub and dashboard freshness
 
-## Operating model
+GitHub data is not assumed to be parsed or current. A PR, check, merge, or deployment claim requires an actual API snapshot. Label each snapshot with source, fetch timestamp, covered repository/ref/SHA, and fetch errors. If unavailable, stale, or partial, show `unknown` and the last successful snapshot time. Transport connected status is not run completion. Dashboard counts and phases should derive from the manifest and evidence, not hardcoded labels or hand-maintained totals.
 
-- Start with read-only architecture, security, and QA discovery.
-- The coordinator consolidates findings, resolves conflicts, and creates a prioritized implementation plan.
-- Assign implementation to one owner per file area. Avoid parallel edits to the same files.
-- Ask a separate read-only reviewer to inspect the diff before acceptance.
-- Run the relevant CI suite and inspect the results before declaring the task done.
-- Keep changes on feature branches and use pull requests. Never merge automatically.
+## Review and maintenance
+
+Before a task, record the spec revision, explicit acceptance criteria, risk, allowed files/systems, forbidden actions, and verification plan. Assign one owner per file area and request an independent review when risk warrants it. Each requirement in a report must link to its implementation evidence, test command/result, reviewer, PR, and CI check; if any link does not exist yet, state that precisely.
+
+After every PR open/update and every merge, refresh the GitHub snapshot and update the QA backlog and project status. Update the production-readiness specification when a requirement, acceptance criterion, or its verified status changes; update `README.md` when public behavior, setup, stack, or architecture changes; update `docs/SECURITY.md` when auth, data access, threats, or release controls change. If a document is not relevant to a PR, record that no change was needed rather than editing it mechanically. Record only what refreshed evidence proves; distinguish local checks, CI, Preview, merge, and deployment. This rule does not authorize opening/merging/deploying.
 
 ## Safety boundary
 
-Supabase Primary DB remains read-only. No migrations, writes, destructive tests, seeds, or production operations are allowed without explicit, separate user authorization. The agent configuration does not grant additional access; agents inherit the parent Codex session's permissions.
+Supabase Primary DB is read-only. Never run migrations, writes, seeds, destructive tests, or write-capable procedures against it. Use disposable local/CI PostgreSQL or an explicitly authorized non-production project. Never deploy, merge, change production settings, rotate secrets, or expose credentials without the required explicit owner approval.

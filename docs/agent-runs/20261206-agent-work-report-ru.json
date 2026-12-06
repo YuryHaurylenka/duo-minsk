@@ -1,0 +1,335 @@
+{
+  "schema_version": "1.0",
+  "run_id": "DUO-2026-12-06-PLATFORM-01",
+  "date": "2026-12-06",
+  "repository": "YuryHaurylenka/duo-minsk",
+  "branch": "agents/p0-route-reliability",
+  "base_sha": "5777879e95a4d967aecbd035a3a26ce7512b45e9",
+  "local_head_sha": "bdb15124cdfee2543855f721697cc9c6c77463de",
+  "specification": {
+    "path": "docs/PRODUCTION_READINESS_SPEC.md",
+    "baseline_sha": "bdb15124cdfee2543855f721697cc9c6c77463de",
+    "updated_in_working_tree": true
+  },
+  "agent_roster": [
+    {
+      "id": "architect",
+      "profile": ".codex/agents/architect.toml",
+      "assigned": true,
+      "process_id": 1679,
+      "mode": "read-only",
+      "exit_code": 0
+    },
+    {
+      "id": "backend",
+      "profile": ".codex/agents/backend.toml",
+      "assigned": true,
+      "process_id": 1680,
+      "mode": "read-only",
+      "exit_code": 0
+    },
+    {
+      "id": "security",
+      "profile": ".codex/agents/security.toml",
+      "assigned": true,
+      "process_id": 1681,
+      "mode": "read-only",
+      "exit_code": 0
+    },
+    {
+      "id": "qa",
+      "profile": ".codex/agents/qa.toml",
+      "assigned": true,
+      "process_id": 1682,
+      "mode": "read-only",
+      "exit_code": 0
+    },
+    {
+      "id": "ai_product",
+      "profile": ".codex/agents/ai_product.toml",
+      "assigned": true,
+      "process_id": 2663,
+      "mode": "read-only",
+      "exit_code": 0
+    },
+    {
+      "id": "frontend",
+      "profile": ".codex/agents/frontend.toml",
+      "assigned": false,
+      "reason": "Profile registered after this audit wave; the build engineer was a task-scoped process, not retroactively assigned to this profile."
+    }
+  ],
+  "task_scoped_implementers": [
+    {
+      "name": "Frontend build engineer",
+      "process_id": 3451,
+      "mode": "workspace-write",
+      "exit_code": 0,
+      "log": "/tmp/duo-agents-live/runs/20261206-docs-build-implementation/frontend_build_engineer.jsonl"
+    },
+    {
+      "name": "Documentation/workflow engineer",
+      "process_id": 3452,
+      "mode": "workspace-write",
+      "exit_code": 0,
+      "log": "/tmp/duo-agents-live/runs/20261206-docs-build-implementation/docs_workflow_engineer.jsonl"
+    }
+  ],
+  "independent_reviews": [
+    {
+      "role": "Security",
+      "process_id": 6162,
+      "stage": "initial cross-review",
+      "exit_code": 0,
+      "findings": [
+        "Initial cleanup removed the whole assets directory; changed to a fail-closed allowlist and preservation tests."
+      ]
+    },
+    {
+      "role": "QA",
+      "process_id": 6163,
+      "stage": "initial cross-review",
+      "exit_code": 0,
+      "findings": [
+        "Found stale RLS secret statements and ambiguous historical CI evidence; corrected backlog and status."
+      ]
+    },
+    {
+      "role": "Security",
+      "process_id": 8761,
+      "stage": "second recheck",
+      "exit_code": 0,
+      "findings": [
+        "Requested exact hash allowlist and accurate verification scope; tightened extension allowlist and narrowed docs."
+      ]
+    },
+    {
+      "role": "QA",
+      "process_id": 8762,
+      "stage": "evidence recheck",
+      "exit_code": 0,
+      "findings": [
+        "Confirmed process IDs/exit codes, local-vs-CI distinction, GitHub snapshot and no stale protected DB secret requirement."
+      ]
+    },
+    {
+      "role": "Security",
+      "process_id": 10806,
+      "stage": "release recheck",
+      "exit_code": 0,
+      "findings": [
+        "Requested exact src/href verification scope; documentation now excludes srcset, CSS url(), dynamic imports and deployed URL behavior."
+      ]
+    },
+    {
+      "role": "QA",
+      "process_id": 10807,
+      "stage": "release recheck",
+      "exit_code": 0,
+      "findings": [
+        "Confirmed five role audit records, Frontend post-audit status, local tests and current GitHub evidence."
+      ]
+    },
+    {
+      "role": "Security",
+      "process_id": 11778,
+      "stage": "final sign-off",
+      "exit_code": 0,
+      "result": "PASS",
+      "findings": [
+        "Exact 8-character hash + extension allowlist; fail-closed validation before deletion; tests preserve unknown files; documentation matches verification scope."
+      ]
+    }
+  ],
+  "implementation_summary": [
+    "Vite prebuild cleanup only deletes files matching the exact 8-character Vite hash filename allowlist; it validates all entries before deletion and fails closed on unknown files/directories.",
+    "Build output verification checks every /assets/ reference in public/index.html, validates the generated output allowlist and preserves duo-features.js, minsk-auth.js and favicon.ico.",
+    "GitHub Actions pull_request trigger now applies to PRs targeting any branch; push remains main-only.",
+    "Six project roles are registered: Architect, Backend, Security, QA, AI/Product, Frontend.",
+    "Documentation records modular monorepo decision, agent evidence lifecycle, security release gates and 10/10 acceptance targets."
+  ],
+  "changed_paths": [
+    ".codex/agents/frontend.toml",
+    ".codex/config.toml",
+    ".github/workflows/ci.yml",
+    ".gitignore",
+    "README.md",
+    "docs/AGENT_WORKFLOW.md",
+    "docs/ARCHITECTURE.md",
+    "docs/DUO_10_OF_10_EXECUTION_STANDARD.md",
+    "docs/FRONTEND.md",
+    "docs/PRODUCTION_READINESS_SPEC.md",
+    "docs/PROJECT_STATUS.md",
+    "docs/QA_REMEDIATION_BACKLOG.md",
+    "docs/SECURITY.md",
+    "docs/agent-runs/20261206-agent-work-report-ru.json",
+    "docs/agent-runs/20261206-agent-work-report-ru.md",
+    "docs/agent-runs/20261206-npm-audit.md",
+    "docs/agent-runs/20261206-platform-audit.json",
+    "docs/agent-runs/20261206-platform-audit.md",
+    "e2e/app-smoke.spec.js",
+    "frontend/src/main.jsx",
+    "frontend/src/session-scope.js",
+    "frontend/src/session-scope.test.js",
+    "package.json",
+    "public/assets/charts-BTtt3e2B.js",
+    "public/assets/charts-e2s3f24O.js",
+    "public/assets/icons-BFZTRapd.js",
+    "public/assets/icons-UHVso37l.js",
+    "public/assets/index-B6pTOB06.css",
+    "public/assets/index-BU-qZh24.css",
+    "public/assets/index-CUVbpJ-p.js",
+    "public/assets/index-DR80IgJv.js",
+    "public/assets/index-DcTulKMD.js",
+    "public/assets/index-DgQyRgwk.css",
+    "public/assets/index-KJ6VBNyC.js",
+    "public/assets/index-VasMGYFU.css",
+    "public/assets/index-pW-HBGcs.js",
+    "public/assets/maps-DdTWjaKc.js",
+    "public/assets/motion-CSmHpcuQ.js",
+    "public/assets/motion-CjGSrdrA.js",
+    "public/assets/supabase-CelhU-Wa.js",
+    "public/assets/supabase-DGlJwokM.js",
+    "public/index.html",
+    "scripts/clean-generated-assets.js",
+    "scripts/clean-generated-assets.test.js",
+    "scripts/verify-generated-assets.js",
+    "scripts/verify-generated-assets.test.js",
+    "vite.config.js"
+  ],
+  "local_verification": [
+    {
+      "command": "npm run test:unit",
+      "exit_code": 0,
+      "result": "24 passed"
+    },
+    {
+      "command": "npm run build",
+      "exit_code": 0,
+      "result": "7 emitted HTML src/href /assets/ references resolve to 7 generated files; root static files preserved",
+      "successful_runs": 3
+    },
+    {
+      "command": "npx playwright test",
+      "exit_code": 0,
+      "result": "38 passed"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "result": "passed"
+    },
+    {
+      "command": "npm audit --json",
+      "exit_code": 0,
+      "result": "0 vulnerabilities in full dependency tree"
+    },
+    {
+      "command": "npm audit --omit=dev --json",
+      "exit_code": 0,
+      "result": "0 vulnerabilities in production dependency tree"
+    }
+  ],
+  "github_snapshot": {
+    "fetched_at": "2026-12-06T15:22:25+03:00",
+    "source": "GitHub public REST API",
+    "remote_branch_sha": "5777879",
+    "local_head_sha": "bdb1512",
+    "ahead_by": 1,
+    "pull_requests": [
+      {
+        "number": 70,
+        "state": "open",
+        "draft": false,
+        "head": "qa/cinema-jsonld-regressions",
+        "base": "main",
+        "head_sha": "e62a10e"
+      },
+      {
+        "number": 71,
+        "state": "open",
+        "draft": false,
+        "head": "fix/auth-redirect-feedback",
+        "base": "main",
+        "head_sha": "d54a367"
+      },
+      {
+        "number": 74,
+        "state": "open",
+        "draft": true,
+        "head": "fix/cinema-address-whitespace",
+        "base": "qa/cinema-jsonld-regressions",
+        "head_sha": "3ba0255"
+      }
+    ],
+    "merged_pull_requests": [
+      72,
+      73
+    ],
+    "workflow_runs": [
+      {
+        "id": 47586734351,
+        "branch": "main",
+        "sha": "5777879",
+        "conclusion": "success"
+      },
+      {
+        "id": 47586593780,
+        "branch": "chore/codex-agent-team",
+        "sha": "d8fa7db",
+        "conclusion": "success"
+      },
+      {
+        "id": 47584855953,
+        "branch": "fix/rls-test-dollar-quote",
+        "sha": "7edf0d2",
+        "conclusion": "success"
+      }
+    ],
+    "current_head_has_pr": false,
+    "current_head_has_ci": false,
+    "current_head_has_preview": false
+  },
+  "delivery_state": {
+    "local_changes": true,
+    "local_commit": "bdb1512",
+    "pushed": false,
+    "pull_request": null,
+    "ci_for_local_head": null,
+    "preview": null,
+    "merged": false,
+    "deployed": false,
+    "production_modified": false,
+    "primary_database_modified": false,
+    "secrets_modified": false
+  },
+  "architecture_decision": {
+    "target": "modular monorepo with distinct frontend/ and backend/ roots",
+    "separate_git_repositories_now": false,
+    "independent_deployments_later": "evaluate after modularization, OpenAPI contract and independent build/test gates",
+    "next_steps": [
+      "Extract routers/services from backend/app/main.py",
+      "Split frontend/src/main.jsx into routes/components/state",
+      "Add versioned OpenAPI contract validation",
+      "Prove clean independent builds before separate Vercel projects"
+    ]
+  },
+  "remaining_gates": [
+    "Commit and push the reviewed working tree, then open a Draft PR; verify CI against that exact PR head SHA.",
+    "Verify hosted Supabase Auth/Realtime and two-real-account journeys with dedicated non-production accounts.",
+    "Run the 60-place catalog quality sample and versioned 50-scenario AI planner evaluation.",
+    "Verify secret scanning, branch protection, required reviews/checks and protected release controls.",
+    "After Preview, confirm stale old asset URLs return 404.",
+    "Continue frontend/backend modularization behind a tested OpenAPI contract."
+  ],
+  "orphaned_processes_stopped": [
+    {
+      "pid": 71480,
+      "reason": "Read-only Codex smoke-test process idle 1h31m, 0% CPU, no children/output; SIGTERM sent."
+    }
+  ],
+  "report_locale": "ru",
+  "report": "20261206-agent-work-report-ru.md",
+  "process_count": 14,
+  "review_process_count": 7
+}

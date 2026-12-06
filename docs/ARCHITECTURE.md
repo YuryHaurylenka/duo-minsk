@@ -41,4 +41,21 @@
 - City openings/closures are editorially curated; they are not yet fully automated.
 - Couple realtime uses Supabase Realtime; SQL-level two-user RLS isolation is verified, but browser-level realtime behavior still needs two real accounts before calling the feature fully production-verified.
 - Event ingestion resolves each source to active city metadata and stores city-scoped events. Minsk is the only active city until another catalog and event feed pass the data-quality gate.
-- See docs/SECURITY.md for database role boundaries, live security checks and the transaction-scoped RLS integration test.
+- See docs/SECURITY.md for database role boundaries, dated historical live-security observations, and the transaction-scoped RLS integration test.
+
+## Architecture decision: modular monorepo (2026-12-06)
+
+**Decision:** Keep the frontend and backend in this Git repository as separate application roots (`frontend/` and `backend/`). Keep the current single Vercel project and same-origin `/api` routing. Do not create separate Git repositories now. Independent deployment may be introduced later when ownership or release needs justify it, while retaining the monorepo.
+
+**Evidence:** The frontend calls relative `/api` URLs and Vite proxies `/api` locally. Vite builds into repository-root `public/`; FastAPI mounts assets from that directory; `vercel.json` keeps API/assets outside its SPA rewrite. The root `main.py` is a Vercel shim for `backend/app/main.py`. CI already checks frontend, backend, and browser smoke from one checkout. These relationships mean deployment and build packaging are currently coupled.
+
+**Required gates before considering repository split or separate release cadence:**
+
+- Modularize the 777-line `backend/app/main.py` into app composition, routers, schemas, and service boundaries while preserving the root Vercel entrypoint and behavior.
+- Modularize the 556-line `frontend/src/main.jsx` into focused route, component, and state modules while preserving same-origin behavior.
+- Export a deterministic OpenAPI snapshot and validate it in CI. Generate or validate frontend types/client against that snapshot; review contract changes and reject unintentional breaking changes.
+- Prove each app root can build and test independently from a clean checkout, with explicit artifact ownership and no stale generated assets.
+- Only then evaluate separate Vercel projects if independent deployment is operationally needed. Keep same-origin routing via a controlled proxy/API origin and verify auth redirects, CORS, previews, and rollback before switching.
+- Separate Git repositories only when independent contracts, ownership/access control, and release cadence justify the added versioning/coordination burden.
+
+This decision records target architecture, not completed modularization or an authorization to change Vercel configuration or deploy.

@@ -13,6 +13,9 @@ __pycache__/
 .DS_Store
 .vercel/
 node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
 
 # Archived local patches and exported snapshots
 add-minsk-places.js

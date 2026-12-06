@@ -1,0 +1,180 @@
+{
+  "schema_version": "1.0",
+  "run_id": "DUO-2026-12-06-P0-IMPLEMENTATION-02",
+  "date": "2026-12-06",
+  "repository": "YuryHaurylenka/duo-minsk",
+  "branch": "agents/p0-route-reliability",
+  "base_sha": "5777879e95a4d967aecbd035a3a26ce7512b45e9",
+  "local_head_sha": "bdb15124cdfee2543855f721697cc9c6c77463de",
+  "spec_revision": [
+    "docs/PRODUCTION_READINESS_SPEC.md",
+    "docs/QA_REMEDIATION_BACKLOG.md"
+  ],
+  "agents": [
+    {
+      "role": "Backend",
+      "pid": 16991,
+      "mode": "workspace-write",
+      "status": "Codex turn completed; OS exit code not captured",
+      "changed": [
+        "backend/app/schemas/__init__.py",
+        "backend/tests/test_api.py"
+      ],
+      "summary": "Reject timezone-naive expected_updated_at tokens with HTTP 422 before DB access; preserve timezone-aware optimistic concurrency."
+    },
+    {
+      "role": "Frontend",
+      "pid": 16992,
+      "mode": "workspace-write",
+      "status": "Codex turn completed; OS exit code not captured",
+      "changed": [
+        "frontend/src/main.jsx",
+        "e2e/app-smoke.spec.js"
+      ],
+      "summary": "Retry catalog and account-data loads in place without full document reload; preserve route and planner state."
+    },
+    {
+      "role": "Security reviewer",
+      "pid": 19816,
+      "mode": "read-only",
+      "exit_code": 0,
+      "result": "PASS",
+      "summary": "No findings: naive token rejected during request validation before DB access; aware Z/offset tokens remain valid; 409 optimistic concurrency unchanged."
+    },
+    {
+      "role": "QA initial reviewer",
+      "pid": 19817,
+      "mode": "read-only",
+      "exit_code": 0,
+      "result": "Findings addressed",
+      "summary": "Requested place-data failure coverage, authenticated account retry, and assertions for state/loading/navigation."
+    },
+    {
+      "role": "QA final reviewer",
+      "pid": 22020,
+      "mode": "read-only",
+      "exit_code": 0,
+      "result": "PASS",
+      "summary": "Confirmed /api/places retry, authenticated /api/me retry, planner state preservation and no document navigation. P1 follow-ups remain."
+    }
+  ],
+  "implementation": [
+    "Backend P0.2: expected_updated_at must include timezone/UTC offset; naive timestamps return HTTP 422 before database access.",
+    "Frontend P0.4: Retry increments scoped load-attempt state; catalog/account effects rerun without window.location.reload().",
+    "Playwright coverage: /api/cities 503 retry; /api/places 503 retry with cities/places/events/updates re-requested; authenticated /api/me 503→success retry preserves planner prompt, /planner route and one main-frame navigation."
+  ],
+  "verification": [
+    {
+      "command": "backend pytest -q",
+      "exit_code": 0,
+      "result": "172 passed",
+      "environment": "/tmp/duo-agent-venv; placeholder DATABASE_URL/Supabase env; no Primary DB"
+    },
+    {
+      "command": "npm run test:unit",
+      "exit_code": 0,
+      "result": "24 passed"
+    },
+    {
+      "command": "npm run build",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "command": "npx playwright test",
+      "exit_code": 0,
+      "result": "41 passed"
+    },
+    {
+      "command": "git diff --check",
+      "exit_code": 0,
+      "result": "PASS"
+    },
+    {
+      "command": "npm audit / npm audit --omit=dev",
+      "exit_code": 0,
+      "result": "0 vulnerabilities in current lockfile; carried from same-day platform audit; dependencies unchanged"
+    }
+  ],
+  "qa_p1_followups": [
+    "Logout/session switch while /api/me is pending: late responses must not restore previous-owner data.",
+    "Verify idempotency and partial-write behavior if account sync fails after guest activity migration begins.",
+    "Verify city changes and concurrent retries cancel stale requests and do not duplicate results."
+  ],
+  "changed_paths": [
+    ".codex/agents/frontend.toml",
+    ".codex/config.toml",
+    ".gitattributes",
+    ".github/workflows/ci.yml",
+    ".gitignore",
+    "README.md",
+    "backend/app/schemas/__init__.py",
+    "backend/tests/test_api.py",
+    "docs/AGENT_WORKFLOW.md",
+    "docs/ARCHITECTURE.md",
+    "docs/DUO_10_OF_10_EXECUTION_STANDARD.md",
+    "docs/FRONTEND.md",
+    "docs/PRODUCTION_READINESS_SPEC.md",
+    "docs/PROJECT_STATUS.md",
+    "docs/QA_REMEDIATION_BACKLOG.md",
+    "docs/SECURITY.md",
+    "docs/agent-runs/20261206-agent-work-report-ru.json",
+    "docs/agent-runs/20261206-agent-work-report-ru.md",
+    "docs/agent-runs/20261206-npm-audit.md",
+    "docs/agent-runs/20261206-p0-code-implementation-report-ru.json",
+    "docs/agent-runs/20261206-p0-code-implementation-report-ru.md",
+    "docs/agent-runs/20261206-platform-audit.json",
+    "docs/agent-runs/20261206-platform-audit.md",
+    "e2e/app-smoke.spec.js",
+    "frontend/src/main.jsx",
+    "frontend/src/session-scope.js",
+    "frontend/src/session-scope.test.js",
+    "package.json",
+    "public/assets/charts-BTtt3e2B.js",
+    "public/assets/charts-e2s3f24O.js",
+    "public/assets/icons-BFZTRapd.js",
+    "public/assets/icons-UHVso37l.js",
+    "public/assets/index-B6pTOB06.css",
+    "public/assets/index-BU-qZh24.css",
+    "public/assets/index-CUVbpJ-p.js",
+    "public/assets/index-DcTulKMD.js",
+    "public/assets/index-DgQyRgwk.css",
+    "public/assets/index-KJ6VBNyC.js",
+    "public/assets/index-VasMGYFU.css",
+    "public/assets/index-pW-HBGcs.js",
+    "public/assets/index-s12IcyPg.js",
+    "public/assets/maps-DdTWjaKc.js",
+    "public/assets/motion-CjGSrdrA.js",
+    "public/assets/supabase-DGlJwokM.js",
+    "public/index.html",
+    "scripts/clean-generated-assets.js",
+    "scripts/clean-generated-assets.test.js",
+    "scripts/verify-generated-assets.js",
+    "scripts/verify-generated-assets.test.js",
+    "vite.config.js"
+  ],
+  "delivery_state": {
+    "local_head": "bdb1512",
+    "working_tree_dirty": true,
+    "remote_branch_sha": "5777879",
+    "pushed": false,
+    "pull_request": null,
+    "ci_for_this_head": null,
+    "preview": null,
+    "merged": false,
+    "deployed": false,
+    "primary_db_modified": false,
+    "secrets_modified": false
+  },
+  "security_boundaries": [
+    "No Supabase Primary DB access or writes.",
+    "No migrations/seeds.",
+    "No production settings, secrets, merge or deployment."
+  ],
+  "next_steps": [
+    "Bundle the reviewed changes into one logical commit and Draft PR after owner approval.",
+    "Run GitHub Actions and Preview against the exact PR head SHA.",
+    "Close the P1 retry/session/migration cases.",
+    "Run dedicated non-production Supabase Auth/two-account tests."
+  ]
+}

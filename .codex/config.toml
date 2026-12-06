@@ -24,3 +24,10 @@ config_file = "./agents/qa.toml"
 [agents.ai_product]
 description = "AI and recommendation-system specialist. Audits grounded recommendations, structured outputs, evaluation, and fallback behavior; proposes scoped changes."
 config_file = "./agents/ai_product.toml"
+
+[agents.frontend]
+description = "Scoped React/Vite frontend implementer for routing, state, accessibility, performance, and browser tests."
+config_file = "./agents/frontend.toml"
+
+[features]
+multi_agent_v2 = true

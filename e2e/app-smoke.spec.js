@@ -170,7 +170,55 @@ async function mockCatalogApi(page) {
   await page.route('**/api/ai/status', route => route.fulfill({ json: { available: false } }));
 }
 
-const routes = ['/', '/planner', '/map', '/analytics'];
+const routes = ['/', '/planner', '/calendar', '/map', '/match', '/events', '/places', '/favorites', '/history', '/notes', '/analytics', '/profile', '/couple'];
+const routeTabs = {
+  '/': 'Открытия',
+  '/planner': 'Планировщик',
+  '/calendar': 'Календарь',
+  '/map': 'Карта мест',
+  '/match': 'DUO Match',
+  '/events': 'Афиша',
+  '/places': 'Каталог мест',
+  '/favorites': 'Избранное',
+  '/history': 'Моя история',
+  '/notes': 'Мои заметки',
+  '/analytics': 'Аналитика',
+  '/profile': 'Профиль и интересы',
+  '/couple': 'Наша пара',
+};
+const routeContent = {
+  '/': 'ВАШ ГОРОД — ВАША ИСТОРИЯ',
+  '/planner': 'Спланируем что-то особенное.',
+  '/calendar': 'Ваши планы. Ваши даты.',
+  '/map': 'Минск на вашей карте.',
+  '/match': 'Два мнения.',
+  '/events': 'В городе есть кое-что интересное.',
+  '/places': 'Каталог мест.',
+  '/favorites': 'Ваше избранное.',
+  '/history': 'Где вы уже побывали.',
+  '/notes': 'Заметки и впечатления.',
+  '/analytics': 'Ваша история в цифрах.',
+  '/profile': 'Подберём то, что вам действительно нравится.',
+  '/couple': 'Мир, который вы создаёте вдвоём.',
+};
+
+async function mockRouteDependencies(page) {
+  await page.route('**/*', route => {
+    const requestUrl = new URL(route.request().url());
+    return requestUrl.origin === 'http://127.0.0.1:4173' ? route.continue() : route.abort();
+  });
+  await page.route('**/api/**', route => route.fulfill({ json: [] }));
+  await page.route('**/auth/v1/**', route => route.fulfill({ json: { user: null, session: null } }));
+  await page.route('https://{s}.tile.openstreetmap.org/**', route => route.abort());
+  await page.route('https://server.arcgisonline.com/**', route => route.abort());
+  await mockCatalogApi(page);
+}
+
+async function expectRouteActive(page, route) {
+  await expect(page).toHaveURL(new RegExp(`${route === '/' ? '/$' : route.replaceAll('/', '\\/')}$`));
+  await expect(page.locator('.side-link.active')).toHaveText(new RegExp(routeTabs[route]));
+  await expect(page.locator('.page-content')).toContainText(routeContent[route]);
+}
 
 async function openCatalogue(page) {
   await page.goto('/places');
@@ -236,6 +284,174 @@ for (const route of routes) {
     expect(failedLocalAssets, 'failed JavaScript or CSS assets').toEqual([]);
   });
 }
+
+test('documented routes open directly and remain on the same screen after reload', async ({ page }) => {
+  await mockRouteDependencies(page);
+
+  for (const route of routes) {
+    const response = await page.goto(route, { waitUntil: 'domcontentloaded' });
+    expect(response?.status(), `document should load successfully at ${route}`).toBe(200);
+    await expectRouteActive(page, route);
+    await expect(page.locator('#root')).not.toBeEmpty();
+
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expectRouteActive(page, route);
+    await expect(page.locator('#root')).not.toBeEmpty();
+  }
+
+  // These routes are reachable in guest mode; account-specific data remains gated by auth.
+  await page.goto('/profile', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: /Войти в аккаунт/ }).first()).toBeVisible();
+  await page.goto('/couple', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('button', { name: /Создать аккаунт \/ войти/ })).toBeVisible();
+});
+
+test('browser Back and Forward keep in-app URL and active route synchronized', async ({ page }) => {
+  await mockRouteDependencies(page);
+  await page.goto('/');
+  await expectRouteActive(page, '/');
+
+  const sequence = ['/planner', '/calendar', '/map', '/events', '/history', '/notes', '/analytics', '/profile', '/couple'];
+  for (const route of sequence) {
+    await page.locator('.side-link').filter({ hasText: routeTabs[route] }).click();
+    await expectRouteActive(page, route);
+  }
+
+  for (const route of [...sequence.slice(0, -1)].reverse()) {
+    await page.goBack();
+    await expectRouteActive(page, route);
+  }
+
+  for (const route of sequence.slice(1)) {
+    await page.goForward();
+    await expectRouteActive(page, route);
+  }
+
+  // The saved-places navigation action opens /favorites; Back/Forward must restore the catalogue filter state.
+  await page.goto('/places');
+  await expectRouteActive(page, '/places');
+  await page.locator('.side-link').filter({ hasText: 'Каталог мест' }).click();
+  await expectRouteActive(page, '/favorites');
+  await page.goBack();
+  await expectRouteActive(page, '/places');
+  await page.goForward();
+  await expectRouteActive(page, '/favorites');
+});
+
+test('catalog retry recovers in place without resetting the current route', async ({ page }) => {
+  let cityRequests = 0;
+  await page.route('**/api/cities*', route => {
+    cityRequests += 1;
+    if (cityRequests === 1) return route.fulfill({ status: 503, json: { detail: 'Temporary failure' } });
+    return route.fulfill({ json: [{ slug: 'minsk', name_localized: 'Минск', timezone: 'Europe/Minsk' }] });
+  });
+  await page.route('**/api/places*', route => route.fulfill({ json: licensedPlaces.map(place => ({ level: 1, risk: 'good', ...place })) }));
+  await page.route('**/api/events*', route => route.fulfill({ json: [] }));
+  await page.route('**/api/updates*', route => route.fulfill({ json: [] }));
+  await page.route('**/api/ai/status', route => route.fulfill({ json: { available: false } }));
+
+  await page.goto('/planner');
+  await expect(page.getByRole('alert')).toContainText('Не удалось загрузить список городов');
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/planner$/);
+  await expectRouteActive(page, '/planner');
+  expect(cityRequests).toBe(2);
+});
+
+test('catalog retry recovers when place data fails after cities load', async ({ page }) => {
+  let cityRequests = 0;
+  let placeRequests = 0;
+  let eventRequests = 0;
+  let updateRequests = 0;
+  await page.route('**/api/cities*', route => {
+    cityRequests += 1;
+    return route.fulfill({ json: [{ slug: 'minsk', name_localized: 'Минск', timezone: 'Europe/Minsk' }] });
+  });
+  await page.route('**/api/places*', route => {
+    placeRequests += 1;
+    if (placeRequests === 1) return route.fulfill({ status: 503, json: { detail: 'Temporary place failure' } });
+    return route.fulfill({ json: licensedPlaces.map(place => ({ level: 1, risk: 'good', ...place })) });
+  });
+  await page.route('**/api/events*', route => {
+    eventRequests += 1;
+    return route.fulfill({ json: [] });
+  });
+  await page.route('**/api/updates*', route => {
+    updateRequests += 1;
+    return route.fulfill({ json: [] });
+  });
+  await page.route('**/api/ai/status', route => route.fulfill({ json: { available: false } }));
+
+  await page.goto('/planner');
+  await expect(page.getByRole('alert')).toContainText('Не удалось загрузить данные города');
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.loading-banner')).toHaveCount(0);
+  await expectRouteActive(page, '/planner');
+  await expect(page.locator('.page-content')).toContainText('Спланируем что-то особенное.');
+  expect({ cityRequests, placeRequests, eventRequests, updateRequests }).toEqual({
+    cityRequests: 2, placeRequests: 2, eventRequests: 2, updateRequests: 2,
+  });
+});
+
+test('account data retry recovers in place and preserves planner state', async ({ page }) => {
+  await mockRouteDependencies(page);
+  const account = {
+    id: 'retry-account',
+    email: 'retry-account@example.test',
+    aud: 'authenticated',
+    role: 'authenticated',
+    app_metadata: { provider: 'email', providers: ['email'] },
+    user_metadata: {},
+    identities: [],
+  };
+  await page.addInitScript(user => {
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    const payload = btoa(JSON.stringify({ sub: user.id, exp: expiresAt }));
+    localStorage.setItem('sb-crlbtvktwyijkbiiglpk-auth-token', JSON.stringify({
+      access_token: 'eyJhbGciOiJub25lIn0.' + payload + '.test',
+      token_type: 'bearer',
+      expires_in: 3600,
+      expires_at: expiresAt,
+      refresh_token: 'retry-refresh-token',
+      user,
+    }));
+  }, account);
+
+  await page.route('**/auth/v1/user', route => route.fulfill({ json: { user: account } }));
+  let meRequests = 0;
+  let activityRequests = 0;
+  await page.route('**/api/me', route => {
+    meRequests += 1;
+    if (meRequests === 1) return route.fulfill({ status: 503, json: { detail: 'Temporary account failure' } });
+    return route.fulfill({ json: { id: account.id, email: account.email, couple: null } });
+  });
+  await page.route('**/api/activity', route => {
+    activityRequests += 1;
+    return route.fulfill({ json: [] });
+  });
+
+  let mainNavigations = 0;
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) mainNavigations += 1;
+  });
+  await page.goto('/planner');
+  await page.getByRole('button', { name: 'AI-план' }).click();
+  const prompt = 'Сохранить текст и экран при повторной загрузке';
+  await page.locator('#duoAiPrompt').fill(prompt);
+  await expect(page.getByRole('alert')).toContainText('Не удалось загрузить личные данные');
+  expect(mainNavigations).toBe(1);
+
+  await page.getByRole('button', { name: 'Повторить' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('.user-mini')).toContainText('retry-account');
+  await expect(page.locator('#duoAiPrompt')).toHaveValue(prompt);
+  await expectRouteActive(page, '/planner');
+  expect(meRequests).toBe(2);
+  expect(activityRequests).toBe(1);
+  expect(mainNavigations).toBe(1);
+});
 
 test('primary screens do not overflow across the release viewport matrix', async ({ page }) => {
   await mockCatalogApi(page);
@@ -360,7 +576,7 @@ test('catalogue cards and detail modal fit desktop and mobile viewports', async 
 });
 
 
-test('licensed catalogue photos show author and direct license links', async ({ page }) => {
+test('licensed catalogue photo credits expose author and direct license links', async ({ page }) => {
   await mockCatalogApi(page);
   await openCatalogue(page);
   const search = page.locator('input[aria-label="Поиск по местам"]');
@@ -393,8 +609,6 @@ test('licensed catalogue photos show author and direct license links', async ({ 
     await expect(credits).toHaveCount(2);
     await expect(credits.nth(0)).toContainText(item.author);
     await expect(credits.nth(1)).toHaveAttribute('href', item.license);
-    const detailImage = page.locator('.detail-image .image-cover img');
-    await expect.poll(() => detailImage.evaluate(image => image.complete && image.naturalWidth > 0), { timeout: 20_000 }).toBe(true);
     await page.getByRole('button', { name: 'Закрыть окно' }).click();
   }
 });

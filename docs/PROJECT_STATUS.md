@@ -6,11 +6,11 @@ This is the plain-language handover for the current DUO work. It separates what 
 
 ## Latest agent delivery and Preview verification — 6 December 2026
 
-- Published PR #75 is updated to SHA 85a40f6; GitHub Actions for that exact SHA: Backend tests PASS, Frontend production build PASS, Browser smoke PASS (3/3).
-- Vercel Preview is READY. Direct HTTP smoke returned 200 for the home page, 13 documented routes, and all 7 current JS/CSS references.
+- Published Draft PR #75 is updated to SHA `5cc2152`; GitHub Actions for that exact SHA: Backend tests PASS, Frontend production build PASS, Browser smoke PASS (3/3).
+- Vercel Preview for `5cc2152` is READY ([open Preview](https://minsk-date-ideas-g3zlypz5d-dztg6cqm47-6897.vercel.app)). Direct HTTP smoke returned 200 for the home page, 13/13 documented routes, and all 7/7 current JS/CSS references.
 - The Vercel build packaging failure (ENOENT) was fixed with VERCEL=1 asset preservation; local cleanup and fail-closed allowlist behavior remain covered.
 - E2E portability fix now derives the allowed app origin and asset monitoring origin from Playwright baseURL; the hardcoded localhost restriction is removed.
-- The previously reported /match active-sidebar failure was not reproducible: the direct-route/reload test passed 3 consecutive runs, and the complete Preview suite passed 41/41 with one worker. No application navigation code change was needed.
+- The previously reported /match active-sidebar failure was not reproducible: the direct-route/reload test passed 3 consecutive runs, and the complete Preview suite passed 41/41 on the final `5cc2152` Preview with one worker. No application navigation code change was needed.
 - The Preview suite was run against the Vercel Preview URL with browser mocks; this is not a replacement for hosted Supabase two-account/auth tests.
 - One old unreferenced hashed bundle still returns HTTP 200 on Preview. It is not referenced by the current HTML, but safe artifact cleanup remains open.
 - No merge, Production deployment, Primary DB write/migration, or secret change occurred.
@@ -20,13 +20,13 @@ Detailed owner-facing report: [расширенный отчёт по работ
 
 ## Repository and verification state — 6 December 2026
 
-- Current checkout: branch `agents/p0-route-reliability`, based on PR #75. The last published PR head before this local batch is `85a40f6`; this batch contains E2E portability and the local orchestrator MVP and is pending commit/push.
-- GitHub Actions on published SHA `85a40f6`: all three jobs passed — Backend tests including RLS on ephemeral PostgreSQL, Frontend production build, and Browser smoke.
-- Vercel Preview for `85a40f6`: READY; the Vercel packaging regression was addressed by preserving the source snapshot when `VERCEL=1` is set.
+- Current checkout: branch `agents/p0-route-reliability`, clean and synced with Draft PR #75 at `5cc2152`. E2E portability and the local orchestrator MVP are published.
+- GitHub Actions on `5cc2152`: all three jobs passed — Backend tests including RLS on ephemeral PostgreSQL, Frontend production build, and Browser smoke.
+- Vercel Preview for `5cc2152`: READY; full Preview Playwright is 41/41 PASS, and HTTP smoke is 13 routes / 7 assets, all 200.
 - Current local verification of the Vercel fix: frontend unit 28 passed; normal Vite build PASS (7 references, 0 unreferenced); VERCEL=1 build simulation preserved a test legacy asset (7 references, 8 files, 1 unreferenced); subsequent local build removed the dummy asset (7 files, 0 unreferenced); Playwright 41 passed; git diff --check PASS. Backend pytest remains 172 passed from the preceding unchanged backend code.
 - Security review of the Vercel preservation path: PASS. QA final review: code-level PASS; the published Preview is now READY and the current full Preview Playwright suite is 41/41 PASS.
 - The verifier labels old validated bundles as unreferenced; it does not claim they return HTTP 404. Old bundles may remain in the hosted artifact until a separate packaging strategy is verified.
-- PR #75 remains Draft. This local batch is not yet committed/pushed; no Primary DB writes/migrations, secret changes, Production settings, merge, or deployment occurred.
+- PR #75 remains Draft. No Primary DB writes/migrations, secret changes, Production settings, merge, or Production deployment occurred.
 
 ## Local agent orchestrator MVP — 6 December 2026
 
@@ -51,7 +51,7 @@ Detailed owner-facing report: [расширенный отчёт по работ
 - Five specialist roles (Architect, Backend, Security, QA, AI/Product) completed separate Codex CLI audits with exit code 0. Two task-scoped implementer processes completed with exit code 0. Seven Security/QA review processes completed; final Security sign-off and QA evidence recheck both passed. Detailed run evidence is in [отчёт команды агентов](agent-runs/20261206-agent-work-report-ru.md).
 - The six-role registry now includes Frontend; Frontend was added after the platform audit, so the build-cleanup process is recorded as a task-scoped implementation rather than falsely attributed to that newly registered profile.
 - The local dashboard at `http://127.0.0.1:8765` now reads actual local Git state, event logs, and the public GitHub API (PRs, branches, commits and Actions runs). It is local-only and not a 24/7 service.
-- That earlier audit batch was not committed/pushed at the time. The later P0 reliability work was delivered through Draft PR #75; current local uncommitted work is summarized in the latest verification section above.
+- That earlier audit batch was not committed/pushed at the time. The later P0 reliability and orchestrator work was delivered through Draft PR #75; the current local branch is clean and synchronized with the published head.
 
 ## 1. What DUO is
 

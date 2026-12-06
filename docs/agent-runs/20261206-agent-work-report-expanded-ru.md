@@ -3,13 +3,13 @@
 Проект: `YuryHaurylenka/duo-minsk`
 Рабочая ветка: `agents/p0-route-reliability`
 Текущий PR: [#75 — P0 reliability and build hygiene](https://github.com/YuryHaurylenka/duo-minsk/pull/75)
-Текущий опубликованный SHA: `85a40f6`
+Текущий опубликованный SHA: `5cc2152`
 
 ## 1. Коротко: что произошло
 
-Команда не просто составила рекомендации. На этом цикле были реальные отдельные запуски Codex CLI, изменён код, выполнены локальные проверки, создан commit, обновлена ветка GitHub, прошли GitHub Actions, собран Vercel Preview и проведены HTTP-проверки.
+Команда не просто составила рекомендации. На этом цикле были реальные отдельные запуски Codex CLI, изменён код, выполнены локальные проверки, обновлена ветка GitHub, прошли GitHub Actions, собран Vercel Preview и проведены HTTP- и Playwright-проверки.
 
-Но это **не означает, что агенты работают круглосуточно**. Процессы Codex запускаются на конкретную задачу, работают ограниченное время и завершаются. Панель показывает подтверждённые запуски и результаты, но сама по себе не является постоянно работающим AI-оркестратором.
+Но это **не означает, что агенты работают круглосуточно**. Локальный worker остаётся запущенным и ждёт новые подтверждённые задачи, пока Mac включён и не спит; каждый отдельный Codex task process ограничен по времени и завершается. Сон/выключение Mac останавливает локальную работу. Облачного 24/7 worker пока нет.
 
 ## 2. Что именно сделали
 
@@ -52,10 +52,12 @@
 | Действие | Факт |
 |---|---|
 | Commit с P0-кодом | Да, опубликован в PR #75 |
-| Commit с Vercel build fix | Да, опубликован как часть SHA `85a40f6` |
+| Commit с Vercel build fix | Да, входит в опубликованный PR #75 |
+| E2E portability + orchestrator MVP | Да, опубликованы в PR #75 |
+| Исправление неполного E2E blob | Да, итоговый SHA `5cc2152` содержит полный файл из 1044 строк |
 | Push в GitHub | Да, ветка PR обновлена |
 | Draft PR | Да, #75 |
-| GitHub Actions на SHA `85a40f6` | 3 из 3 job — SUCCESS |
+| GitHub Actions на SHA `5cc2152` | 3 из 3 job — SUCCESS |
 | Vercel Preview | READY |
 | Merge | Нет |
 | Production deploy | Нет |
@@ -66,7 +68,7 @@ GitHub Actions:
 - Frontend production build — SUCCESS
 - Browser smoke tests — SUCCESS
 
-Важно: эти статусы относятся к опубликованному SHA `85a40f6`. E2E portability change и orchestrator MVP — локальная следующая партия; GitHub Actions для неё ещё не запускались.
+Примечание по доставке: промежуточный API commit `25586e1` содержал укороченную копию E2E-файла из-за лимита чтения в 1000 строк; CI это обнаружил. В следующем commit `5cc2152` файл был восстановлен целиком (1044 строки), после чего GitHub Actions прошёл 3/3. Локальная ветка синхронизирована с опубликованным SHA.
 
 ## 4. Что проверено на опубликованном Preview
 
@@ -81,12 +83,12 @@ GitHub Actions:
 
 После исправления hardcoded localhost origin выполнены проверки на Vercel Preview:
 
-- Полный Playwright suite: **41 passed, 0 failed** (`--workers=1`, 2 минуты).
+- Полный Playwright suite на финальном Preview SHA `5cc2152`: **41 passed, 0 failed** (`--workers=1`, 1.7 минуты).
 - Тест прямого открытия и перезагрузки документированных маршрутов `/match` и остальных маршрутов: **3 последовательных повтора прошли**.
 - `/match` открывается напрямую, после reload остаётся на той же странице, активная ссылка навигации определяется корректно.
 - Исправление приложения не потребовалось: предыдущий единичный сбой не воспроизвёлся при повторных и последовательных запусках. Нельзя утверждать точную первопричину прежнего единичного сбоя; он классифицирован как transient/flaky до появления новых доказательств.
 
-Дополнительная локальная проверка после E2E: frontend unit **28/28**, production build PASS, asset verifier: 7 ссылок / 7 файлов / 0 неиспользуемых generated files, orchestrator unit **4/4**, Python compile PASS, `git diff --check` PASS.
+Дополнительная локальная проверка: frontend unit **28/28**, production build PASS, asset verifier: 7 ссылок / 7 файлов / 0 неиспользуемых generated files, orchestrator unit **13/13**, Python compile PASS, `git diff --check` PASS. Финальный Preview HTTP smoke: **13/13 routes + 7/7 assets — HTTP 200**.
 
 
 ## 6. Что такое агенты и что реально работает
@@ -115,7 +117,7 @@ GitHub Actions:
 - Codex CLI обнаружен внутри VS Code extension и подтверждён как авторизованный через ChatGPT. Отдельная глобальная установка не требуется. Worker явно выбирает `gpt-6-luna`, потому что глобальная конфигурация Mac содержала несовместимую с ChatGPT Codex модель.
 - Новые задачи попадают в `awaiting_approval`; очередь по умолчанию paused. Владелец вручную подтверждает задачу и включает worker.
 - Worker запускает один Codex task за раз, использует `.codex/agents/*.toml`, создаёт отдельную Git worktree/ветку, сохраняет результат и логирует статусы.
-- Worker не коммитит и не пушит, не открывает PR, не делает merge/deploy, не меняет secrets и не обращается к Supabase Primary DB. Hardening после Security review: loopback-only bind, singleton worker lock, stale-task recovery, process-group timeout termination и import-safe module initialization. Отчёт: [Security review](20261206-orchestrator-security-review.md).
+- Worker не коммитит и не пушит, не открывает PR, не делает merge/deploy, не меняет secrets и не обращается к Supabase Primary DB. Hardening после Security review: loopback-only bind, singleton worker lock, stale-task recovery, process-group timeout termination и import-safe module initialization. Отчёты: [initial Security review](20261206-orchestrator-security-review.md) и [follow-up re-review PASS](20261206-orchestrator-security-rereview.md).
 - Dashboard показывает фактическое состояние очереди, PID worker и потоковые события Codex во время работы. Полный JSONL trace хранится локально с правами владельца; SQLite и токен находятся в gitignored state directory.
 
 Это **не 24/7**: Mac должен быть включён и не спать; оба процесса должны оставаться запущенными. Текущая версия — один worker, не peer-to-peer группа агентов. Роли — специализированные профили задач; независимый cross-review как автоматический граф стадий ещё не реализован. Проверено 13 unit-тестами.
@@ -128,9 +130,9 @@ GitHub Actions:
 
 | Приоритет | Следующее действие | Условие закрытия |
 |---|---|---|
-| P0 | Зафиксировать E2E portability + orchestrator MVP и обновить PR #75 | Новый SHA, GitHub Actions 3/3 |
-| P0 | Проверить GitHub Actions и новый Vercel Preview для следующего SHA | Все jobs PASS, Preview READY |
-| P0 | Повторный Vercel Preview smoke | READY, маршруты и все assets работают |
+| P0 | E2E portability + orchestrator MVP в PR #75 | Закрыто на SHA `5cc2152` |
+| P0 | GitHub Actions и Vercel Preview | 3/3 jobs PASS, Preview READY |
+| P0 | Повторный Preview smoke + Playwright | 13/13 routes, 7/7 assets HTTP 200; Playwright 41/41 PASS |
 | P0 | Довести auth/two-account проверки | Два тестовых аккаунта в отдельном Supabase project |
 | P1 | Проверить сохранение favorites/history/notes/plans | Сценарии с реальными тестовыми аккаунтами |
 | P1 | AI planner: schema, grounding, fallback, evaluation | Тесты на реальные catalog IDs и ошибки провайдера |
@@ -142,19 +144,18 @@ GitHub Actions:
 ## 9. Текущее рабочее дерево
 
 На момент последней проверки:
-- опубликованный PR #75 указывает на SHA `85a40f6`;
-- локально изменён `e2e/app-smoke.spec.js` для baseURL-aware origin;
-- добавлен локальный orchestrator MVP (`ops/agent-orchestrator/`);
-- `playwright.preview.config.mjs` — временный локальный конфиг с Preview URL, его не включать в PR;
-- E2E/orchestrator batch ещё не committed и не pushed;
+- опубликованный PR #75 указывает на SHA `5cc2152`;
+- локальная ветка синхронизирована с `origin/agents/p0-route-reliability`;
+- рабочее дерево чистое; временный `playwright.preview.config.mjs` удалён;
+- локальный orchestrator MVP опубликован в `ops/agent-orchestrator/`;
 - Production, Primary DB и merge не затронуты.
 
 ## 10. Честный итог
 
-**Сделано реально:** код P0, тесты, Vercel build fix, docs, commit/push, Draft PR, зелёный GitHub CI, рабочий Preview, HTTP smoke.
+**Сделано реально:** код P0, тесты, Vercel build fix, E2E portability, локальный orchestrator MVP с Security review/re-review, commit/push, Draft PR, GitHub CI 3/3, Preview READY, HTTP smoke и Playwright 41/41.
 
 **Не закончено:** отдельная auth/two-account проверка в non-production Supabase, решение по очистке старых Preview bundles, cloud 24/7 deployment и автоматический multi-stage review workflow.
 
 **24/7:** сейчас нет. Есть включённый ежедневный планировщик DUO Engineering Team (следующий запуск 7 декабря, 08:00 Europe/Berlin), но у него ещё нет подтверждённого прошлого запуска. Нужен облачный orchestrator + очередь + постоянный worker + контроль бюджета + approval gates + панель наблюдаемости.
 
-Следующая практическая задача — зафиксировать и опубликовать эту партию в PR #75, дождаться CI/Preview на новом SHA и запустить через worker отдельную Security/QA проверку самого orchestrator.
+Следующая практическая задача — спроектировать облачный вариант 24/7 с managed queue/database и безопасной API-аутентификацией; для запуска понадобятся выбранный cloud provider, отдельная авторизация/бюджет и явное согласование инфраструктурных изменений. Параллельно остаётся non-production auth/two-account проверка DUO.

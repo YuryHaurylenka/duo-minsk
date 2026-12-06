@@ -379,3 +379,9 @@ DUO достиг цели, когда одновременно:
 - В конце каждой крупной итерации давать владельцу отчёт: что исправлено, что реально проверено, что осталось и какие риски блокируют следующий этап.
 
 **Конечная цель:** DUO — надёжный, безопасный, проверяемый и демонстрируемый продукт, качество которого подтверждается кодом, тестами и реальными пользовательскими сценариями.
+
+## Evidence required for each task and release
+
+Every task run maintains the manifest defined in [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md), including exact specification revision, acceptance criteria, role profile/process evidence, timestamps, changed files/diff, test commands/results tied to SHA, commit/push state, PR URL, CI run/check SHA, Preview SHA, merge SHA, and deployment status. Keep configured, assigned, started, completed, changed, tested, committed, pushed, PR-opened, CI-passed, merged, and deployed as distinct states. Each requirement in a report links to its implementation, tests, reviewer, PR, and CI evidence. Missing or stale GitHub API evidence is `unknown`; no automatic merge/deploy is allowed.
+
+A release report additionally includes a dated, reproducible catalogue sample audit (sample selection, sources, field accuracy/freshness, errors and remediation), versioned AI evaluation dataset and results (model/prompt, groundedness, constraint success, duplicates, safe fallback, usability, latency/cost), privacy/data-lifecycle review, end-to-end journey evidence, remaining risks, and the owner's release decision. A build or green check on another SHA cannot substitute for these artifacts.

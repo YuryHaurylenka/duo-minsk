@@ -18,9 +18,15 @@
 
 Run the entire SQL file using a trusted PostgreSQL connection in Supabase SQL Editor or a privileged test connection. Do not run it using the public API key or a normal end-user session. The test is designed to roll back all fixture rows.
 
-GitHub Actions also supports this check when the repository secret `DUO_RLS_TEST_DATABASE_URL` is configured with a trusted connection to a dedicated staging database. The workflow skips the integration step when the secret is absent; never use a browser-facing or service-role API key as a database URL.
+The checked-in GitHub Actions workflow starts an ephemeral PostgreSQL 17 service container and sets `DUO_RLS_TEST_DATABASE_URL` to that local job service for `scripts/run_rls_integration.sh`. This is a job environment value, not a repository secret. Never point it at Primary/Production or a hosted database. A green check proves only the assertions actually run on that exact CI SHA; it does not prove hosted Supabase Auth behavior.
 
-## Live verification (2026-11-21)
+## API input integrity — 6 December 2026
+
+- Shared-plan optimistic concurrency requires PlanUpdate.expected_updated_at to be timezone-aware. Naive timestamps are rejected with HTTP 422 during request validation, before the endpoint accesses the database.
+- Valid ISO timestamps with Z or an explicit UTC offset continue through the existing version comparison; stale versions still return 409.
+- Backend regression coverage asserts the naive timestamp is rejected and the database mock is not queried. Full local backend suite: 172 passed using a placeholder test DB URL; no Primary DB access. Independent Security review: PASS. GitHub CI for the current unpushed working tree remains unverified.
+
+## Historical live observations (2026-11-21; not current proof)
 
 - All 11 tables in `public` have RLS enabled.
 - Public catalog read access remains available to `anon` and `authenticated`.
@@ -31,12 +37,12 @@ GitHub Actions also supports this check when the repository secret `DUO_RLS_TEST
 - Supabase Security Advisor no longer reports exposed authenticated `SECURITY DEFINER` functions: all three couple functions are in the non-exposed `private` schema, use an empty `search_path`, and are executable only by `authenticated`/`service_role`.
 - Leaked-password protection remains a dashboard-level Auth setting and still needs to be enabled by an authorized project administrator.
 
-## Match lifecycle integration coverage (2026-11-27)
+## Historical Match lifecycle coverage record (2026-11-27; repository evidence only)
 
 - The transaction-scoped RLS suite now models two distinct members in the same couple voting on the same candidate. It verifies each member can update their own vote, the backend role can calculate the mutual result only after both likes exist, and a member cannot modify the partner's vote.
 - This is database-level integration coverage; it does not replace a browser-level registration/invitation flow or prove that the hosted Auth UI works end to end.
 
-## Latest live privilege check (2026-11-27)
+## Historical live privilege observations (2026-11-27; not current proof)
 
 - All 16 current tables in the exposed `public` schema have RLS enabled.
 - Public read access is limited to the intended catalog tables: `cities`, `places`, `duo_events`, and `duo_place_updates`.
@@ -48,8 +54,20 @@ GitHub Actions also supports this check when the repository secret `DUO_RLS_TEST
 
 ## City expansion
 
-The city directory currently exposes only Minsk. Places, events, updates, event sources, and sync-run records now carry a `city_slug`; event ingestion resolves each source against active city metadata (localized name, country, time zone and currency). A new city must not be activated until its venue catalog and event sources are verified.
+Historical repository design note: the city directory exposed only Minsk in the inspected snapshot; verify current DB/catalog state separately. Places, events, updates, event sources, and sync-run records now carry a `city_slug`; event ingestion resolves each source against active city metadata (localized name, country, time zone and currency). A new city must not be activated until its venue catalog and event sources are verified.
 
 ## Operational note
 
 Supabase's `supabase_admin` default privileges are managed by the platform and could not be changed by the project SQL role. The migration restricts default privileges for objects created by `postgres`, the role used for the committed project migrations. If a future workflow creates public objects as `supabase_admin`, explicitly set grants and RLS in that migration.
+
+
+## Release controls and secret scanning
+
+- Local dependency audit on 2026-12-06: `npm audit --json` and `npm audit --omit=dev --json` both reported **0 vulnerabilities** for the current lockfile. This is a local snapshot; the exact PR head must pass the CI audit as well.
+- GitHub Actions CI declares `contents: read` and checkout disables persisted credentials. This is repository-workflow evidence only; it does not prove branch protection, required reviews/checks, protected environments, release approvals, rollback controls, or Vercel deployment restrictions. Those controls are **NOT VERIFIED** from the checked-in workflow.
+- Automated secret scanning configuration/status is **NOT CONFIGURED / NOT VERIFIED** in the inspected repository evidence. No claim is made that GitHub settings were changed. Verify repository/account settings from a current authorized settings snapshot before claiming coverage.
+- No automatic merge or deployment is authorized by this repository workflow. Human owner approval is required for merge and separate explicit authorization is required for Production deployment. Record PR review, CI checks tied to head SHA, Preview SHA/status, merge SHA, deployment SHA/status, and approval in the release report.
+
+## Generated asset exposure and cleanup
+
+The frontend build writes generated files under the public asset directory, and Vercel/FastAPI routing can serve `/assets/` paths directly. The prebuild cleanup recognizes only Vite-style hashed output filenames and fails closed if an unknown file or directory appears under `public/assets/`; it does not recursively delete that directory. Hand-maintained files belong outside `public/assets/`. Unit tests verify both deletion of generated bundles and preservation of unexpected files. The current build verifies each emitted `src`/`href` attribute beginning with `/assets/` against a file in `public/assets/`. It does not claim coverage for `srcset`, CSS `url()`, JavaScript dynamic imports, or deployed URL behavior. CI has not yet verified that a deployed old URL returns 404; keep direct-URL cleanup as an open release gate. Do not publish source maps or build artifacts containing secrets/personal data.

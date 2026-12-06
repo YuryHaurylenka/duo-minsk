@@ -3,13 +3,15 @@
 > Единое обязательное ТЗ для доведения DUO до публичного production-релиза. Этот документ имеет приоритет над разрозненными списками улучшений. Выполнение идёт итерациями: аудит → изменение → автоматические проверки → Preview → повторный аудит → запись результата. Нельзя отмечать критерий выполненным только потому, что код написан или сборка стала READY.
 
 **Продукт:** DUO — сервис поиска мест и планирования досуга в Минске для одного человека или пары.  
-**Текущая рабочая ветка аудита:** `fix/rls-test-dollar-quote` (PR #72); другие продуктовые ветки не считать источником статуса этой проверки.  
+**Состояние репозитория на 2026-12-06:** checkout agents/p0-route-reliability; PR #75 Draft currently points to 05c665ffec1f7e84ad616054bc6010e96c96014b. Vercel snapshot-preservation fix committed locally as 3da9299 (one commit ahead of the PR branch, not yet pushed). GitHub Actions passed all three jobs on 05c665f, but its Vercel Preview failed ENOENT. CI and Preview for 3da9299 are pending; do not mark hosted acceptance complete.
 **Production:** не менять до отдельного явного разрешения владельца.  
 **Релизный принцип:** никаких выдуманных данных, фиктивных успешных состояний или скрытых ошибок.
 
 ---
 
 ## 1. Цель и продуктовая планка
+
+Текущий статус не оценивается как 10/10: это целевой стандарт. Непроверенные критерии остаются `[ ]` либо `[!]`, пока конкретное доказательство не связано с актуальным SHA и средой.
 
 DUO должен быть полноценным сервисом, которым незнакомый пользователь может пользоваться без помощи разработчика: открыть сайт, понять ценность, найти подходящее место, построить план, сохранить его, вернуться позже и при желании пользоваться парным режимом.
 
@@ -51,14 +53,26 @@ DUO должен быть полноценным сервисом, которы�
 
 ## 2. P0 — Release blockers
 
+### 2.0 Трассируемость задач и наблюдаемость агентной работы
+- [ ] Для каждого запуска хранится manifest с run/task ID, точной ревизией спецификации, критериями приёмки, назначениями, process/session IDs, профилями, временем старта/окончания и результатами.
+- [ ] Manifest различает configured, assigned, process started, completed, code changed, tested, committed, pushed, PR opened, CI passed, merged и deployed; неизвестные состояния явно `unknown`.
+- [ ] Каждое требование связано ссылками с реализацией/diff, точной тест-командой и результатом, reviewer, PR и CI check/SHA. CI успех для другого SHA не закрывает критерий.
+- [ ] Зафиксированы commit SHA, push state/remote SHA, PR URL/state, CI run/check IDs и tested SHA, Preview SHA/status, merge SHA и deployment SHA/status. GitHub snapshot содержит источник, время обновления и ошибку/неполноту; без актуального API snapshot PR/CI/merge статус неизвестен.
+- [ ] Автоматический merge/deploy выключен; merge и Production release происходят только после явного решения владельца.
+
 Любой незакрытый P0 блокирует production.
 
 ### 2.1 Надёжность и эксплуатация
-- [ ] Все основные страницы открываются прямой ссылкой и после reload.
-- [ ] Browser Back/Forward работает; URL и активный экран синхронизированы.
+- [!] Локальная feature-ветка `agents/p0-route-reliability`: Playwright проверяет прямое открытие/reload 13 маршрутов, включая `/favorites`, и browser Back/Forward через SPA-навигацию с route-specific content assertions; локальный полный suite — 41 passed. CI и Preview для этой ветки ещё не подтверждены.
+- [!] Локальный Playwright suite открывает все 13 документированных маршрутов прямой ссылкой и после reload; полный suite 41 passed. CI/Preview для текущего набора не подтверждены.
+- [!] Локальный Playwright подтверждает Back/Forward и синхронизацию URL/активного экрана; требуется проверка на CI/Preview.
+- [!] Vercel build must preserve validated source-snapshot hashed assets while VERCEL=1; local cleanup remains active. Unit 28 passed and VERCEL=1 build simulation passed, but the first Preview on 05c665f failed ENOENT; a fresh Preview on the fix SHA is required before this gate can be closed.
 - [ ] Ошибка отдельного виджета не рушит всё приложение.
 - [ ] Есть единый error boundary и понятная страница/состояние ошибки.
-- [ ] Есть loading, empty, error и retry состояния для всех сетевых блоков.
+- [!] Каталог и account-data retry повторяют соответствующие effects без полной перезагрузки. E2E покрывает /api/cities и /api/places 503→retry, а также authenticated /api/me 503→success с сохранением planner prompt/route и без document reload; полный Playwright suite — 41 passed локально. GitHub CI/Preview для текущего head не запускались.
+- [ ] P1: E2E logout/session switch while /api/me is pending; late responses must not restore previous-owner data.
+- [ ] P1: verify idempotency/partial-write behavior if account sync fails after guest activity migration begins.
+- [ ] P1: verify city changes and concurrent retries cancel stale requests and do not duplicate results.
 - [ ] Нет необработанных ошибок в консоли на основных пользовательских путях.
 - [ ] Нет критичных 4xx/5xx в Network при штатном сценарии.
 - [ ] Health endpoint отражает реальное состояние приложения и зависимости; liveness не маскирует недоступность критичной БД.
@@ -67,10 +81,14 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] Есть стратегия резервного поведения при недоступности AI, картографического тайла и внешнего источника событий.
 
 ### 2.2 Безопасность и приватность
+- [ ] Поддерживается таблица жизненного цикла `данные → цель → место/срок хранения → доступ → удаление` для AI prompts, планов, заметок, аналитики и диагностических логов; текст заметок, prompts и приватное содержимое планов не попадают в продуктовую/операционную аналитику.
+- [ ] Реальное поведение сопоставлено с опубликованной privacy policy; удаление аккаунта и данных проверено на отдельном непроизводственном окружении.
+- [!] Клиентская owner isolation усилена на `agents/p0-route-reliability`: private UI state (profile/activity/plans/preferences/health) показывается только при совпадении session owner; async actions и transient account state защищены от смены аккаунта. Unit tests 18 passed. Это не заменяет live two-account Supabase E2E и серверные RLS проверки.
 - [ ] Секреты отсутствуют в Git, frontend bundle, логах и публичных ошибках.
 - [ ] Все секреты хранятся в серверном окружении; Preview и Production переменные разделены.
 - [ ] CORS ограничен известными доменами, нет wildcard с credentials.
 - [ ] Авторизация и права доступа проверяются сервером, а не только скрытием кнопок.
+- [!] Shared-plan optimistic concurrency: expected_updated_at обязан быть timezone-aware; naive timestamp отклоняется HTTP 422 до обращения к БД. Regression test добавлен; полный локальный backend suite — 172 passed. Независимый Security review — PASS. GitHub CI на текущем SHA ещё не запускался.
 - [ ] RLS включён на пользовательских и парных данных; есть тесты чтения/изменения чужих записей.
   - [ ] Отдельно проверено, что authenticated не может переприсвоить `personal_place_activity.user_id` или перенести `place_activity.couple_id`; успешный UPDATE в этих attack cases обязан валить тест.
   - [ ] Couple membership DELETE: участник не может удалить строку второго участника из `public.couple_members`; тест допускает только 0 изменённых строк или `insufficient_privilege` и проверяет, что партнёр остался в паре.
@@ -98,6 +116,7 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] Нет localhost redirect в production.
 
 ### 2.4 Данные и целостность
+- [ ] Ежерелизный sample audit: вручную проверено не менее 60 случайно выбранных активных мест или весь каталог, если он меньше 60; у 100% sample есть корректные адрес и источник, у не менее 95% всех заявленных ключевых полей (категория, район, цена, сайт, рейтинг, координаты, фото) подтверждение либо явное `unknown`; критически неверных адресов/филиалов — 0. Хранить выборку, источники, дату и решения. Сомнительная запись снимается с рекомендаций до проверки.
 - [ ] Все реальные места имеют стабильный ID/slug и нормализованные категории.
 - [ ] Филиалы одного бизнеса моделируются отдельно, но связываются с общей сущностью.
 - [ ] Адрес, координаты, сайт, цена, рейтинг, часы работы и отзывы показываются только при наличии источника/значения.
@@ -110,6 +129,9 @@ DUO должен быть полноценным сервисом, которы�
 - [ ] Production backup и проверка восстановления документированы.
 
 ### 2.5 Планировщик Quick и AI
+- [ ] Зафиксирован versioned Minsk eval dataset (минимум 50 сценариев: бюджет/время, отсутствующая цена/часы, мало результатов, фиксированное событие, запрещённые ограничения, редактирование плана, provider timeout/invalid output).
+- [ ] Release gate на наборе: groundedness/place-event ID precision = 100%, жёсткие constraints satisfaction ≥ 95%, duplicate rate = 0%, safe abstention/fallback = 100% для невозможных и невалидных сценариев; usability suitability получает оценку двух reviewers ≥ 4/5 минимум у 80% сценариев. Отчёт включает dataset/prompt/model версии, метрики, ошибки, latency/cost и сравнение с предыдущей версией. До наличия отчёта AI eval остаётся NOT VERIFIED.
+- [ ] При отключённом провайдере, timeout, невалидном ответе и отсутствии подходящих данных Quick planner остаётся доступен, введённые поля сохранены, нет фиктивных фактов и повторного сохранения/платного вызова без действия пользователя.
 - [ ] Все поля валидируются: дата, время, длительность, размер компании, бюджет, настроение и ограничения.
 - [ ] Дата в прошлом запрещена там, где сценарий требует будущий план; timezone Минска задан явно.
 - [ ] Переключение Quick/AI не стирает заполненные поля.
@@ -137,6 +159,10 @@ DUO должен быть полноценным сервисом, которы�
 ---
 
 ## 3. P1 — Полнота продукта
+
+### 3.0 Измерение пользовательской ценности
+- [ ] Проведено не менее 5 модерируемых usability-сессий с целевыми пользователями на актуальном Preview. Не менее 4/5 без подсказки находят подходящее место, объясняют происхождение/неизвестность фактов, сохраняют/планируют его и возвращаются к сохранённому результату. Публикуется обезличенный протокол, критерии, ошибки и follow-up.
+- [ ] Операционные SLO заданы до production: monthly availability ≥ 99.5%, p95 API latency ≤ 800 ms для обычных read endpoints, 5xx ≤ 1% за rolling 7 дней при минимум 1,000 запросах; если объём меньше, цель остаётся непроверенной и публикуется объём наблюдений. Метрики имеют источник, период, владельца/получателя уведомлений и сохранённый результат.
 
 ### 3.1 Главная и discovery
 - [ ] С первого экрана понятны Минск, ценность DUO и два основных действия: найти место / составить план.
@@ -245,7 +271,14 @@ DUO должен быть полноценным сервисом, которы�
 - `bootstrap_schema.sql` — test-only schema baseline, собранный из разрешённой read-only проверки структуры Primary DB; он не является production migration и не содержит production rows/secrets.
 - Успешный прогон такого набора подтверждает SQL и проверяемые RLS-политики на disposable PostgreSQL, но не заменяет отдельные end-to-end проверки hosted Supabase Auth/Preview.
 
+## 5.1 Гигиена production build артефактов
+- [x] Local production build очищает только распознанные Vite-hashed outputs и проверяет, что все emitted HTML `src`/`href` references с префиксом `/assets/` существуют в текущем output; cleanup/verification unit tests pass. CI для текущего feature head ещё не запускался.
+- [!] В текущей Vercel/FastAPI топологии generated public assets остаются deployment input, а не application source. Локальный build очищает только Vite-hashed output по fail-closed allowlist и проверяет emitted HTML `src`/`href` references с префиксом `/assets/`; unit tests покрывают удаление/сохранение и missing-reference cases. Для этого feature head ещё нет GitHub CI.
+- [ ] После Preview/релиза проверить, что прямые URL старых hashed assets возвращают 404; до deployed HTTP evidence этот критерий остаётся открытым.
+
 ## 6. Автоматизация качества и обязательный цикл каждой итерации
+
+Все CI identifiers и Preview сведения в таблице ниже — исторические evidence snapshots, не состояние текущей ветки. У каждого результата проверять SHA и дату через свежий источник; текущая ветка/PR status указаны в [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ### Перед изменениями
 1. Прочитать актуальные файлы и состояние ветки.
@@ -274,12 +307,15 @@ DUO должен быть полноценным сервисом, которы�
 - [x] Проверка viewport 320/390/768/900/1440 прошла в CI `#357`; analytics overflow на 1440px исправлен.
 - [ ] Проверка console errors и failed requests.
 - [ ] API contract tests для health, cities, places, events, planner, match.
-- [!] В `supabase/tests/database/rls_isolation.sql` расширено покрытие изоляции personal activity между двумя аккаунтами; live запуск не подтверждён без `DUO_RLS_TEST_DATABASE_URL`.
+- [!] RLS workflow использует ephemeral PostgreSQL 17 service в GitHub Actions. Успех требует актуального run на точном head SHA; эта документация не подтверждает свежесть GitHub snapshot для текущего локального HEAD.
 - [ ] Тесты ошибок/таймаутов внешних провайдеров.
 
 ---
 
 ## 7. Production operations
+
+- [ ] Release report привязан к commit и Preview SHA; включает PR/review, CI run/check SHA, journey matrix, security/RLS и auth evidence, data-quality sample, AI eval, privacy lifecycle, SLO/backup evidence, остаточные риски и явное решение владельца.
+- [ ] Secret scanning и release branch/environment protection статус подтверждены настройками: сейчас **NOT VERIFIED**; не считать наличие `permissions: contents: read` доказательством этих контролей.
 
 - [ ] Отдельные Preview и Production environment variables.
 - [ ] Домен и TLS проверены; redirect/callback URLs совпадают с доменом.
@@ -332,18 +368,18 @@ DUO должен быть полноценным сервисом, которы�
 | Typography + planner theme | `05c4a07`, `be3519c`, `75d365f` | Новая типографика и светлый AI planner | READY для этих коммитов | Полный визуальный проход не подтверждён | Все экраны требуют проверки |
 | Map + analytics palette | `7981f84` | Lime акценты заменены, tooltip осветлены | Ожидает подтверждения | Не подтверждена | Проверить карту/графики на Preview |
 | Backlog | `22b2ab6` | Актуализирован QA backlog | QUEUED на момент проверки | Не относится к runtime | — |
-| Reliability/auth/RLS coverage | `788bb38`, `d9976cf`, `a9dc757`, `3d4dc01` | Добавлены readiness/liveness regression tests, JWT rejection cases (issuer/audience/expiry/signature) и SQL RLS проверки личной активности между двумя аккаунтами | Backend `135 passed`; frontend unit tests, npm audit и production build прошли на `ec3cf99` | CI `#346`: backend `135 passed`, frontend unit tests/audit/build прошли, browser smoke `20 passed`; live RLS пропущен без `DUO_RLS_TEST_DATABASE_URL` | Полный auth flow, live RLS execution и data persistence на реальном Supabase ещё не подтверждены |
+| Reliability/auth/RLS coverage | `788bb38`, `d9976cf`, `a9dc757`, `3d4dc01` | Добавлены readiness/liveness regression tests, JWT rejection cases (issuer/audience/expiry/signature) и SQL RLS проверки личной активности между двумя аккаунтами | Backend `135 passed`; frontend unit tests, npm audit и production build прошли на `ec3cf99` | Historical CI `#346`: backend `135 passed`, frontend unit tests/audit/build прошли, browser smoke `20 passed`; run SHA и актуальность не проверялись в этом snapshot | Полный auth flow, current live RLS execution и data persistence на реальном Supabase не подтверждены этими historical CI runs |
 | Sidebar reachability | `3768d20`, `a689521`, `6b9b9cd` | Добавлена вертикальная прокрутка fixed sidebar; E2E снова проверяет нижнюю кнопку аккаунта | READY | CI `#346`: browser smoke `20 passed` | Проверить полную responsive matrix и мобильное меню |
 | Desktop analytics overflow | `15204e7`, `544b84a` | Сужены grid tracks через `minmax(0, …)`, добавлен `min-width:0` для аналитических контейнеров; E2E сообщает виновные элементы overflow | READY в Preview `45bb752` | CI `#357`: viewport matrix прошла, Playwright `21 passed` | Продолжить полную ручную проверку всех экранов на широких desktop viewport |
 | Password recovery flow | `44561ca`, `4ae487c` | UI запроса сброса пароля, deployment-scoped redirect, обработка Supabase `PASSWORD_RECOVERY`, сохранение нового пароля; добавлен mock E2E | READY в Preview `45bb752` | CI `#357`: password recovery mock E2E passed; всего Playwright `21 passed` | Реальное письмо и redirect allow-list нужно проверить на Supabase проекте |
-| Catalog seed safety + public API contracts | `fcc109f`, `4035ac6`, `0aa0f79`, `8169d6e`, `6db587c`, `3a617aa`, `3bd81a8`, `2ca3289` | Добавлена строгая политика импорта фото с полным HTTPS source/author/license; неполные legacy photo URLs не перезаписывают reviewed DB photos; добавлены seed integrity и API contract tests | Preview `dpl_DozyCvjjXKqrD1v1cNSQwP5N2hUu` READY; API health 200, places 150, events 31 | CI `#377`: backend **148 passed**, frontend unit/audit/build passed, Playwright **25 passed** | Фото с полной атрибуцией есть у 7/150 мест; AI provider недоступен в Preview; проверить реальные источники/координаты/сайты и live RLS |
+| Catalog seed safety + public API contracts | `fcc109f`, `4035ac6`, `0aa0f79`, `8169d6e`, `6db587c`, `3a617aa`, `3bd81a8`, `2ca3289` | Добавлена строгая политика импорта фото с полным HTTPS source/author/license; неполные legacy photo URLs не перезаписывают reviewed DB photos; добавлены seed integrity и API contract tests | Preview `dpl_DozyCvjjXKqrD1v1cNSQwP5N2hUu` READY; API health 200, places 150, events 31 | CI `#377`: backend **148 passed**, frontend unit/audit/build passed, Playwright **25 passed** | В историческом Preview snapshot было 7/150 мест с полной фото-атрибуцией; AI provider был недоступен. Эти показатели устарели и требуют нового выборочного аудита на актуальном окружении; проверить источники/координаты/сайты и live RLS |
 | Calendar guest lifecycle | `56854a0`, `ddb49b6`, `9e68638`, `1f6c147` | Добавлены E2E для календарного отображения, возврата к сегодняшней дате, удаления после reload и редактирования плана прямо из календаря; исправлен переход из календаря в редактор планировщика и реалистичность fixtures | Preview `dpl_HwKm9oYLSsiTkKnF685RRAKp8QLp` READY; API health и ключевые страницы вернули HTTP 200 | CI `#368`: backend tests, frontend unit/audit/build и Playwright **25 passed** | Проверить совместное пространство двумя аккаунтами; live RLS, auth email и AI provider остаются внешними блокерами |
 | Account session isolation & privacy | `917da13`, `b12e34a`, `8f19385`, `c6059ad`, `d2d250e`, `7558750`, `f424a9c` | Owner guard для activity cache, очистка предыдущего account state при смене user ID, защита initial session hydration, отдельные localStorage namespaces для preferences/health и удаление unguarded cache writer | READY для Preview `534d4bb` | CI `#353`: backend `135 passed`, frontend build/unit/audit passed, browser smoke `20 passed` | Реальный Supabase auth lifecycle, миграция данных и два аккаунта ещё не проверены |
-| Cinema discovery + Minsk venue catalog | `348fb3f`, `fe127b6`, `9b2b582`, `2bd04ad` | Одна карточка на фильм с несколькими сеансами/кинотеатрами; справочник расширен до 25 площадок; источники и тесты | CI #392: backend + frontend build/unit/audit passed; Playwright in progress. CI #393 queued for latest seed/tests | Browser E2E and live Hubl HTML ingestion not yet verified; seed not imported into connected DB |
+| Cinema discovery + Minsk venue catalog | `348fb3f`, `fe127b6`, `9b2b582`, `2bd04ad` | Одна карточка на фильм с несколькими сеансами/кинотеатрами; справочник расширен до 25 площадок; источники и тесты | Historical CI #392: backend + frontend build/unit/audit passed; Playwright was in progress in that snapshot. CI #393 was queued then; current outcomes unknown | Browser E2E and live Hubl HTML ingestion not yet verified; seed not imported into connected DB |
 | mooon chain grouping | `5bed253`, `bf08d52` | Единая карточка mooon с 3 филиалами; группировка сетей выделена в тестируемый модуль; добавлены unit-тесты и официальный сайт сети | CI для последнего HEAD ожидает запуска/проверки | Preview E2E и импорт seed в DB не подтверждены; Triniti исключён, так как это Гродно |
 | mooon map pins | `af4b79c` + follow-up | Три филиала mooon имеют координаты зданий ТРЦ и показываются на карте как ориентировочные точки; тесты проверяют адреса/координаты и `location_verified=false` | Preview latest HEAD будет пересобран; CI ждёт запуска | Это координаты адресных зданий, не точные входы; остальные кинотеатры без координат остаются вне карты |
 
-**Текущая позиция:** DUO ещё не объявляется production-ready. Последняя итерация киноафиши добавила группировку фильма по сеансам и расширила seed до 25 подтверждённых кино-площадок Минска (KinoBest/Hubl); координаты и рейтинги не выдумывались. CI #392: backend и frontend build/unit/audit прошли, Playwright ещё выполняется; CI #393 для последнего набора каталога ожидает запуска. Live Hubl HTML ingestion и импорт seed в подключённую БД не подтверждены. CI #377 подтвердил backend 148 passed, frontend build/unit/audit и Playwright 25 passed. Добавлены seed integrity и API contract tests; неполные seed photo URLs больше не импортируются. CI #368 подтвердил 25 Playwright тестов, backend и frontend build/unit/audit. Preview API возвращает 150 мест и 35 событий, но фото с полной атрибуцией есть только у 7 мест; AI provider в Preview недоступен. В репозитории уже есть полезная база автоматизации (20 browser smoke тестов и CI для backend/frontend), поэтому задача — расширить существующие тесты до полного релизного покрытия, а не создавать параллельный тестовый стек. Документ является обязательным планом, а прогресс отражается только по проверенным результатам.
+**Позиция на 2026-12-06:** DUO не объявляется production-ready и оценка 10/10 не заявляется. Исторические строки журнала выше фиксируют проверки прежних commit/Preview SHA, включая незавершённые CI #392/#393 и ранее успешные CI #377/#368; это не подтверждает текущий branch head. Исторический Preview snapshot сообщал 150 мест, 35 событий и фото с полной атрибуцией у 7 мест; текущие значения неизвестны до нового API/data snapshot. AI provider был недоступен в том историческом Preview. Текущие PR, CI, Preview, data-quality и AI-eval состояния сверять по свежим evidence; при отсутствии — `unknown`/NOT VERIFIED. Прогресс отмечается только при привязке результата к конкретному SHA и среде.
 
 
 ### 2.2.1 Изолированная RLS-проверка в CI и hosted Supabase E2E (P0)
@@ -353,7 +389,7 @@ DUO должен быть полноценным сервисом, которы�
 - [x] GitHub Actions поднимает временный PostgreSQL 17 service внутри hosted runner; база существует только на время job и автоматически уничтожается после завершения.
 - [x] CI не требует локального Docker, постоянного контейнера, отдельной облачной БД или `DUO_RLS_TEST_DATABASE_URL` secret.
 - [x] RLS regression harness запускается через `scripts/run_rls_integration.sh` с одноразовой схемой и тестовыми fixtures.
-- [ ] Подтвердить полный зелёный запуск текущего PR после последних исправлений.
+- [ ] Подтвердить полный зелёный запуск конкретного актуального PR/head SHA после последних исправлений; до свежего GitHub API snapshot результат неизвестен.
 
 **Ограничение покрытия, не считать закрытым P0:**
 

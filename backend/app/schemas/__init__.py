@@ -157,6 +157,12 @@ class PlanUpdate(BaseModel):
     items: list[dict] | None = Field(default=None, max_length=12)
     notes: str | None = Field(default=None, max_length=4000)
 
+    @model_validator(mode="after")
+    def require_timezone_aware_version(self):
+        if self.expected_updated_at.tzinfo is None or self.expected_updated_at.utcoffset() is None:
+            raise ValueError("expected_updated_at must include a timezone")
+        return self
+
 
 class PlanOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)

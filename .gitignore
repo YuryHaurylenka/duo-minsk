@@ -13,6 +13,9 @@ __pycache__/
 .DS_Store
 .vercel/
 node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
 
 # Archived local patches and exported snapshots
 add-minsk-places.js
@@ -26,3 +29,6 @@ minsk-auth.css.html
 DUO — Field Guide Minsk.html
 Куда сходить в Минске — 100 мест.html
 Куда сходить вдвоём — Минск.html
+
+# DUO local agent orchestrator state (tokens, SQLite queue, worktrees)
+ops/agent-orchestrator/state/

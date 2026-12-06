@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "node scripts/clean-generated-assets.js && vite build && node scripts/verify-generated-assets.js",
     "test:e2e": "playwright test",
-    "test:unit": "node --test frontend/src/*.test.js"
+    "test:unit": "node --test frontend/src/*.test.js scripts/*.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.0",

@@ -91,13 +91,21 @@ DUO is built around a Python backend, a relational data model, and explicit acce
 
 ## Architecture at a glance
 
-- **API-first backend** — request handling, validation, authentication, and business logic are separated into focused modules.
+- **API-first backend** — FastAPI owns request validation, authentication and domain APIs. The current route composition is still concentrated in `backend/app/main.py`; extraction into focused routers/services is an explicit architecture task, not a completed refactor.
 - **Typed data layer** — SQLAlchemy 2 models and Pydantic schemas define the application contracts.
 - **User-scoped access** — JWT identity is verified by the API; PostgreSQL Row-Level Security protects couple-related records.
 - **Explicit migrations** — application schema changes and database security changes are version-controlled.
 - **Multi-city foundation** — city-aware endpoints make it possible to add locations without mixing unverified catalog data.
 - **AI-agent integration** — a read-only MCP server exposes the live catalogue, event discovery, and optional personalized recommendations to MCP-compatible assistants; the web planner also supports a bounded LLM tool-calling workflow.
-- **Automated checks** — backend tests run in GitHub Actions on pushes and pull requests.
+- **Automated checks** — GitHub Actions is configured for backend tests on ephemeral PostgreSQL 17, frontend build/unit/dependency audit, and browser smoke. Results are commit-specific; see [current project status](docs/PROJECT_STATUS.md) rather than assuming this checkout has a green CI run.
+- **Reliability safeguards** — shared-plan version tokens require an explicit timezone; catalog/account retries repeat failed loads without resetting the current route or planner input. Vercel builds preserve validated source-snapshot bundles during packaging to avoid ENOENT; local builds still clean old generated bundles. Unreferenced files are reported honestly, not assumed to return 404. See the [P0 implementation report](docs/agent-runs/20261206-p0-code-implementation-report-ru.md) and [Vercel Preview build-fix report](docs/agent-runs/20261206-vercel-preview-build-fix-ru.md).
+- **Agent workflow** — project profiles cover Architect, Backend, Security, QA, AI-Product, and Frontend. Four concurrent threads maximum means only task-relevant roles are assigned. See [the auditable agent workflow](docs/AGENT_WORKFLOW.md) and [the latest P0 implementation report (RU)](docs/agent-runs/20261206-p0-code-implementation-report-ru.md).
+
+## Architecture decision
+
+DUO stays a modular monorepo with distinct `frontend/` and `backend/` application roots. The current same-origin Vercel `/api` routing remains in place. Modularize the large frontend/backend entry modules and establish an OpenAPI client contract before considering independent deployments; separate Git repositories are not planned unless independent contracts and release cadence justify them. See [the architecture decision](docs/ARCHITECTURE.md#architecture-decision-modular-monorepo-2026-12-06).
+
+[Local agent dashboard](http://127.0.0.1:8765) — local-only; this is not a public service.
 
 ## API
 
@@ -185,7 +193,8 @@ For implementation details, see [SECURITY.md](docs/SECURITY.md).
 │   ├── migrations/          # Database security and performance SQL
 │   ├── tests/               # PostgreSQL isolation checks
 │   └── functions/           # Scheduled event ingestion
-├── docs/                    # Architecture, frontend and security docs
+├── docs/                    # Architecture, workflow, readiness, frontend and security docs
+├── .codex/                  # Project-scoped role registry and profiles
 ├── main.py                  # FastAPI application entry point
 └── requirements.txt
 ```
@@ -213,6 +222,7 @@ New cities, monetization, and unrelated verticals are explicitly out of the firs
 - [10/10 execution standard — target quality and release gates](docs/DUO_10_OF_10_EXECUTION_STANDARD.md)
 - [Production readiness specification — detailed acceptance criteria](docs/PRODUCTION_READINESS_SPEC.md)
 - [QA remediation backlog](docs/QA_REMEDIATION_BACKLOG.md)
+- [Agent workflow and evidence contract](docs/AGENT_WORKFLOW.md)
 
 ---
 

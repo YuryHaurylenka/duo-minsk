@@ -41,6 +41,54 @@ test('fails closed and deletes nothing when an unknown asset is present', async 
   assert.equal(await readFile(join(assets, 'index-DR80IgJv.js'), 'utf8'), 'bundle');
   assert.equal(await readFile(join(assets, 'hand-maintained-logo.svg'), 'utf8'), 'manual asset');
 });
+
+test('preserves validated snapshot assets and index when running on Vercel', async (t) => {
+  const { root, assets } = await fixture(t);
+  const originalHtml = '<script src="/assets/charts-BTtt3e2B.js"></script>';
+  await writeFile(join(root, 'index.html'), originalHtml);
+  await writeFile(join(assets, 'charts-BTtt3e2B.js'), 'snapshot bundle');
+
+  const preserved = await cleanGeneratedAssets(root, { preserveExisting: true });
+
+  assert.deepEqual(preserved, ['charts-BTtt3e2B.js']);
+  assert.equal(await readFile(join(root, 'index.html'), 'utf8'), originalHtml);
+  assert.equal(await readFile(join(assets, 'charts-BTtt3e2B.js'), 'utf8'), 'snapshot bundle');
+});
+
+test('preserves validated snapshot assets and index from the Vercel environment default', async (t) => {
+  const { root, assets } = await fixture(t);
+  const originalHtml = '<script src="/assets/charts-BTtt3e2B.js"></script>';
+  const originalVercel = process.env.VERCEL;
+  await writeFile(join(root, 'index.html'), originalHtml);
+  await writeFile(join(assets, 'charts-BTtt3e2B.js'), 'snapshot bundle');
+
+  try {
+    process.env.VERCEL = '1';
+    const preserved = await cleanGeneratedAssets(root);
+
+    assert.deepEqual(preserved, ['charts-BTtt3e2B.js']);
+    assert.equal(await readFile(join(root, 'index.html'), 'utf8'), originalHtml);
+    assert.equal(await readFile(join(assets, 'charts-BTtt3e2B.js'), 'utf8'), 'snapshot bundle');
+  } finally {
+    if (originalVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = originalVercel;
+  }
+});
+
+test('Vercel preservation still fails closed for unknown snapshot assets', async (t) => {
+  const { root, assets } = await fixture(t);
+  await writeFile(join(root, 'index.html'), '<main>snapshot</main>');
+  await writeFile(join(assets, 'index-DR80IgJv.js'), 'valid sibling bundle');
+  await writeFile(join(assets, 'manual-logo.svg'), 'manual asset');
+
+  await assert.rejects(
+    cleanGeneratedAssets(root, { preserveExisting: true }),
+    /Refusing to clean unrecognized/,
+  );
+  assert.equal(await readFile(join(root, 'index.html'), 'utf8'), '<main>snapshot</main>');
+  assert.equal(await readFile(join(assets, 'index-DR80IgJv.js'), 'utf8'), 'valid sibling bundle');
+  assert.equal(await readFile(join(assets, 'manual-logo.svg'), 'utf8'), 'manual asset');
+});
 test('rejects a double source-map extension instead of treating it as a generated bundle', async (t) => {
   const { root, assets } = await fixture(t);
   await writeFile(join(root, 'index.html'), '<script src="/assets/index-DR80IgJv.js"></script>');

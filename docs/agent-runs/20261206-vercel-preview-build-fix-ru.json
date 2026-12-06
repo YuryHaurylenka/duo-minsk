@@ -1,0 +1,76 @@
+{
+  "run_id": "DUO-2026-12-06-VERCEL-PREVIEW-FIX-03",
+  "date": "2026-12-06",
+  "branch": "agents/p0-route-reliability",
+  "source_head": "05c665ffec1f7e84ad616054bc6010e96c96014b",
+  "pr": 75,
+  "agents": [
+    {
+      "role": "Frontend Build/Release",
+      "pid": 27014,
+      "status": "completed",
+      "changed": [
+        "scripts/clean-generated-assets.js",
+        "scripts/clean-generated-assets.test.js",
+        "scripts/verify-generated-assets.js",
+        "scripts/verify-generated-assets.test.js"
+      ]
+    },
+    {
+      "role": "Security reviewer",
+      "pid": 28023,
+      "status": "PASS",
+      "exit_code": 0
+    },
+    {
+      "role": "QA initial reviewer",
+      "pid": 28024,
+      "status": "findings addressed",
+      "findings": [
+        "Test actual VERCEL=1 env path",
+        "Preserve valid sibling asset when unknown file causes fail-closed rejection"
+      ]
+    },
+    {
+      "role": "Frontend Test Engineer",
+      "pid": 28746,
+      "status": "completed",
+      "result": "npm run test:unit: 28 passed"
+    },
+    {
+      "role": "QA final reviewer",
+      "pid": 29959,
+      "status": "code-level PASS; Preview pending",
+      "report": "/tmp/duo-agents-live/reports/20261206-vercel-qa-final-review.md"
+    }
+  ],
+  "verification": {
+    "unit": "28 passed",
+    "local_build": "PASS; 7 references, 7 files, 0 unreferenced",
+    "vercel_simulation": "PASS; 7 references, 8 files, 1 unreferenced; legacy file preserved",
+    "local_cleanup_after_simulation": "PASS; 7 files, 0 unreferenced; dummy legacy file removed",
+    "playwright": "41 passed",
+    "backend_pytest": "172 passed on prior code SHA; backend unchanged in this iteration",
+    "git_diff_check": "PASS"
+  },
+  "delivery": {
+    "pr_url": "https://github.com/YuryHaurylenka/duo-minsk/pull/75",
+    "source_head_ci": "all three GitHub Actions jobs passed",
+    "source_head_vercel_preview": "ERROR ENOENT",
+    "fix_commit": true,
+    "new_ci": "pending after push",
+    "new_preview": "pending after push",
+    "merged": false,
+    "production_deployed": false,
+    "fix_commit_sha": "3da9299",
+    "fix_commit_pushed": false,
+    "pr_head_before_update": "05c665ffec1f7e84ad616054bc6010e96c96014b"
+  },
+  "limitations": [
+    "Fresh Vercel Preview required for acceptance.",
+    "Unreferenced does not imply HTTP 404.",
+    "Vercel may retain old validated bundles in the deployment artifact.",
+    "Merge and Production deploy not authorized."
+  ],
+  "qa_final_verdict": "PASS: both environment-driven and fail-closed sibling preservation tests cover prior findings"
+}

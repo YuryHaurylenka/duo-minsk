@@ -3,7 +3,7 @@
 > Единое обязательное ТЗ для доведения DUO до публичного production-релиза. Этот документ имеет приоритет над разрозненными списками улучшений. Выполнение идёт итерациями: аудит → изменение → автоматические проверки → Preview → повторный аудит → запись результата. Нельзя отмечать критерий выполненным только потому, что код написан или сборка стала READY.
 
 **Продукт:** DUO — сервис поиска мест и планирования досуга в Минске для одного человека или пары.  
-**Состояние репозитория на 2026-12-06:** checkout `agents/p0-route-reliability`, HEAD `bdb15124cdfee2543855f721697cc9c6c77463de` (`fix: isolate account state and verify SPA routes`). Локальный HEAD на один commit впереди remote ref `origin/agents/p0-route-reliability`; удалённая ветка пока указывает на base SHA `5777879`. Локальный commit не pushed; PR/CI/Preview для него отсутствуют. Не переносить CI или PR статусы с других SHA.
+**Состояние репозитория на 2026-12-06:** checkout agents/p0-route-reliability; PR #75 Draft currently points to 05c665ffec1f7e84ad616054bc6010e96c96014b. Vercel snapshot-preservation fix committed locally as 3da9299 (one commit ahead of the PR branch, not yet pushed). GitHub Actions passed all three jobs on 05c665f, but its Vercel Preview failed ENOENT. CI and Preview for 3da9299 are pending; do not mark hosted acceptance complete.
 **Production:** не менять до отдельного явного разрешения владельца.  
 **Релизный принцип:** никаких выдуманных данных, фиктивных успешных состояний или скрытых ошибок.
 
@@ -66,6 +66,7 @@ DUO должен быть полноценным сервисом, которы�
 - [!] Локальная feature-ветка `agents/p0-route-reliability`: Playwright проверяет прямое открытие/reload 13 маршрутов, включая `/favorites`, и browser Back/Forward через SPA-навигацию с route-specific content assertions; локальный полный suite — 41 passed. CI и Preview для этой ветки ещё не подтверждены.
 - [!] Локальный Playwright suite открывает все 13 документированных маршрутов прямой ссылкой и после reload; полный suite 41 passed. CI/Preview для текущего набора не подтверждены.
 - [!] Локальный Playwright подтверждает Back/Forward и синхронизацию URL/активного экрана; требуется проверка на CI/Preview.
+- [!] Vercel build must preserve validated source-snapshot hashed assets while VERCEL=1; local cleanup remains active. Unit 28 passed and VERCEL=1 build simulation passed, but the first Preview on 05c665f failed ENOENT; a fresh Preview on the fix SHA is required before this gate can be closed.
 - [ ] Ошибка отдельного виджета не рушит всё приложение.
 - [ ] Есть единый error boundary и понятная страница/состояние ошибки.
 - [!] Каталог и account-data retry повторяют соответствующие effects без полной перезагрузки. E2E покрывает /api/cities и /api/places 503→retry, а также authenticated /api/me 503→success с сохранением planner prompt/route и без document reload; полный Playwright suite — 41 passed локально. GitHub CI/Preview для текущего head не запускались.

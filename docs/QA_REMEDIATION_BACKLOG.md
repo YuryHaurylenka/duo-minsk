@@ -1,3 +1,15 @@
+## Vercel Preview ENOENT follow-up — 6 декабря 2026
+
+- [x] Root cause confirmed from Preview event: prebuild cleanup removed a tracked hashed bundle while Vercel still packaged the source snapshot, causing ENOENT.
+- [x] Build/Release agent added VERCEL=1 mode: validate the generated-asset allowlist but preserve existing bundles and index.html during Vercel build. Local builds continue cleaning recognized generated bundles.
+- [x] Verifier distinguishes referenced bundles from validated but unreferenced bundles; unreferenced does not imply HTTP 404.
+- [x] QA follow-up added explicit process.env.VERCEL=1 coverage and fail-closed coverage with both a valid sibling bundle and unknown/manual file; unit suite 28 passed.
+- [x] Local build passed with 7 references / 0 unreferenced. VERCEL=1 simulation preserved a test legacy bundle (7 references / 8 files / 1 unreferenced); subsequent local build removed it (7 files / 0 unreferenced).
+- [x] Full local Playwright suite: 41 passed. Backend suite remains 172 passed from the preceding unchanged backend revision.
+- [!] Security reviewer: PASS. QA final reviewer: code-level PASS.
+- [!] Vercel fix is committed locally as 3da9299; PR #75 still points to 05c665f. Push/update the PR branch and run a fresh Vercel Preview on the exact new head SHA. The previous Preview failed ENOENT; do not mark hosted acceptance complete until the new Preview is READY and smoke-tested.
+- [ ] Determine a separate safe approach to remove stale unreferenced hashed bundles from Vercel artifacts; do not claim they return 404 until checked over HTTP.
+
 # DUO — QA, polish & product backlog
 
 **Дата аудита:** 6 декабря 2026

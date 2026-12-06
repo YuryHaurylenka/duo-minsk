@@ -28,18 +28,21 @@ export async function verifyGeneratedAssets(publicDir = resolve(process.cwd(), '
   if (missing.length > 0) {
     throw new Error('HTML references missing assets: ' + missing.join(', '));
   }
+  const referenced = new Set(references);
+  const unreferenced = [...available].filter((name) => !referenced.has(name));
 
   for (const filename of REQUIRED_ROOT_FILES) {
     await access(resolve(publicDir, filename));
   }
 
-  return { references, available: [...available], rootFiles: REQUIRED_ROOT_FILES };
+  return { references, available: [...available], unreferenced, rootFiles: REQUIRED_ROOT_FILES };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
   const result = await verifyGeneratedAssets();
   console.log(
     'Verified ' + result.references.length + ' HTML asset references and ' +
-      result.available.length + ' generated files; root static files preserved.',
+      result.available.length + ' generated files; ' + result.unreferenced.length +
+      ' unreferenced generated files; root static files preserved.',
   );
 }

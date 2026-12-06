@@ -5,7 +5,10 @@ import { resolve } from 'node:path';
 export const GENERATED_ASSET =
   /^[A-Za-z0-9][A-Za-z0-9._-]*-[A-Za-z0-9_-]{8}\.(?:js|css|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|eot|json)$/i;
 
-export async function cleanGeneratedAssets(publicDir = resolve(process.cwd(), 'public')) {
+export async function cleanGeneratedAssets(
+  publicDir = resolve(process.cwd(), 'public'),
+  { preserveExisting = process.env.VERCEL === '1' } = {},
+) {
   const assetsDir = resolve(publicDir, 'assets');
   let entries = [];
 
@@ -27,6 +30,11 @@ export async function cleanGeneratedAssets(publicDir = resolve(process.cwd(), 'p
         '. Move hand-maintained files outside public/assets.',
     );
   }
+
+  // Vercel may package the source snapshot while the build command runs.
+  // Keep validated files intact until its builder has captured them; Vite
+  // writes the new entry point and hashed outputs over/alongside this snapshot.
+  if (preserveExisting) return entries.map((entry) => entry.name);
 
   await Promise.all(
     entries.map((entry) => rm(resolve(assetsDir, entry.name), { force: true })),

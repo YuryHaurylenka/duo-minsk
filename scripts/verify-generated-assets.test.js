@@ -27,6 +27,17 @@ test('verifies every HTML bundle reference and preserves required root files', a
   assert.equal(result.available.length, 2);
 });
 
+test('reports stale validated bundles as unreferenced while verifying new HTML assets', async (t) => {
+  const { root, assets } = await fixture(t);
+  await writeFile(join(root, 'index.html'), '<script src="/assets/new-DR80IgJv.js"></script>');
+  await writeFile(join(assets, 'new-DR80IgJv.js'), 'new bundle');
+  await writeFile(join(assets, 'old-BU-qZh24.css'), 'stale bundle');
+
+  const result = await verifyGeneratedAssets(root);
+  assert.deepEqual(result.references, ['new-DR80IgJv.js']);
+  assert.deepEqual(result.unreferenced, ['old-BU-qZh24.css']);
+});
+
 test('rejects a missing HTML asset reference', async (t) => {
   const { root, assets } = await fixture(t);
   await writeFile(join(root, 'index.html'), '<script src="/assets/missing-12345678.js"></script>');

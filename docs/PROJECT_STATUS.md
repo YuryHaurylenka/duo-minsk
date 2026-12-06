@@ -6,14 +6,13 @@ This is the plain-language handover for the current DUO work. It separates what 
 
 ## Repository and verification state — 6 December 2026
 
-- Current checkout: branch `agents/p0-route-reliability`, HEAD `851e15a` (`test: cover catalog and account retry recovery`); local branch is 3 commits ahead of the remote feature ref. Six documentation/report files remain modified after the latest commit.
-- GitHub public API snapshot refreshed at **2026-12-06 15:22 +0300**: remote `agents/p0-route-reliability` still points to base SHA `5777879`; local HEAD `851e15a` is three commits ahead and has not been pushed. No PR exists for local HEAD, and there is no CI run or Preview tied to it.
-- Current open PR snapshot: #70 (cinema schedule, open), #71 (Auth redirects, open), #74 (cinema whitespace follow-up, draft and based on #70's branch). PRs #72 and #73 are merged. These are existing repository PRs, not PRs created by the current local agent run.
-- Latest GitHub Actions run in the fetched snapshot: #47586734351 passed on `main` SHA `5777879`. This is a different SHA and does not verify local HEAD `bdb1512`.
-- Current working-tree verification: Backend full pytest suite — **172 passed** (reused local test venv with placeholder DB/Supabase settings); `npm run test:unit` — **24 passed**; `npm run build` — passed; full Playwright browser suite — **41 passed**; `npm audit` and `npm audit --omit=dev` — **0 vulnerabilities**. Build cleanup/output verification covers 7 emitted HTML src/href asset references and preserves the three hand-maintained root public files. These are local results, not GitHub CI.
-- The repository CI workflow currently starts ephemeral PostgreSQL 17 for its RLS integration job. This is not a hosted/Primary DB check and does not prove hosted Supabase Auth flows. A fresh successful CI run for current HEAD is not evidenced.
-- No Primary DB writes/migrations, secret changes, production settings, merge, or deployment were performed. A read-only GitHub public API snapshot was fetched; no remote GitHub refs, PRs, checks, Vercel settings, or deployments were changed.
-- Remaining external verification includes real Supabase confirmation/recovery/refresh/logout and two-account isolation using dedicated test accounts; hosted schema/RLS review and current release controls remain separate evidence requirements.
+- Current checkout: branch agents/p0-route-reliability, PR #75 Draft currently points to 05c665ffec1f7e84ad616054bc6010e96c96014b. Local Vercel compatibility fix is committed as 3da9299; this commit is one commit ahead of the PR branch and awaits push.
+- GitHub Actions for PR #75 at 05c665f: all three jobs passed — Backend tests including RLS on ephemeral PostgreSQL, Frontend build/unit/dependency audit, and Browser smoke. These checks do not cover the later uncommitted Vercel fix.
+- Vercel Preview for 05c665f failed with ENOENT for public/assets/charts-BTtt3e2B.js. Root cause: prebuild cleanup deleted a tracked hashed asset before Vercel finished packaging its source snapshot. The VERCEL=1 preserve fix is committed locally as 3da9299; push and a fresh Preview for this SHA are still required.
+- Current local verification of the Vercel fix: frontend unit 28 passed; normal Vite build PASS (7 references, 0 unreferenced); VERCEL=1 build simulation preserved a test legacy asset (7 references, 8 files, 1 unreferenced); subsequent local build removed the dummy asset (7 files, 0 unreferenced); Playwright 41 passed; git diff --check PASS. Backend pytest remains 172 passed from the preceding unchanged backend code.
+- Security review of the Vercel preservation path: PASS. QA final review: code-level PASS; hosted Preview acceptance pending.
+- The verifier labels old validated bundles as unreferenced; it does not claim they return HTTP 404. Old bundles may remain in Vercel artifact until a separate packaging strategy is verified.
+- No Primary DB writes/migrations, secret changes, production settings, merge, or deployment were performed. PR #75 remains Draft; commit 3da9299 has not yet been pushed.
 
 ## Latest P0 implementation — 6 December 2026
 
@@ -23,7 +22,7 @@ This is the plain-language handover for the current DUO work. It separates what 
 - Security review: PASS. QA final review: PASS for requested retry scenarios. P1 follow-ups remain for logout/session switch during in-flight retry, guest activity migration side effects, and city changes/concurrent retries.
 - Local verification after both changes: backend 172 passed, frontend unit 24 passed, build passed, Playwright 41 passed, git diff --check passed. Backend tests used a placeholder local DB URL; no Primary DB was accessed.
 - Both implementation agents completed their Codex turns; the original runner did not preserve their OS exit codes. Independent Security/QA review processes completed and their evidence is recorded in the P0 run report.
-- No commit/push/PR/CI/Preview/merge/deploy for this P0 iteration. Current changes remain local; merge and Production are untouched. See [P0 implementation report](agent-runs/20261206-p0-code-implementation-report-ru.md).
+- P0 code changes are published in Draft PR #75; GitHub Actions passed on head 05c665f, but its Vercel Preview failed ENOENT. The Vercel compatibility fix is still local and awaits a new PR head/Preview. See [P0 implementation report](agent-runs/20261206-p0-code-implementation-report-ru.md) and [Vercel Preview build-fix report](agent-runs/20261206-vercel-preview-build-fix-ru.md).
 
 ## Latest agent worktree — 6 December 2026
 

@@ -1,0 +1,26 @@
+# Project-scoped Codex multi-agent configuration.
+# Codex loads this file after the repository is trusted in the local client.
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 4
+interrupt_message = true
+
+[agents.architect]
+description = "Read-only architecture and codebase auditor. Maps dependencies, identifies design risks, and proposes implementation plans without editing files."
+config_file = "./agents/architect.toml"
+
+[agents.backend]
+description = "Python/FastAPI backend implementer. Owns scoped API, domain logic, SQLAlchemy, and backend tests."
+config_file = "./agents/backend.toml"
+
+[agents.security]
+description = "Read-only application and database security auditor. Focuses on auth, RLS, authorization boundaries, secrets, and negative tests."
+config_file = "./agents/security.toml"
+
+[agents.qa]
+description = "Read-only QA investigator. Maps user journeys, finds bugs and test gaps, and reports reproducible evidence."
+config_file = "./agents/qa.toml"
+
+[agents.ai_product]
+description = "AI and recommendation-system specialist. Audits grounded recommendations, structured outputs, evaluation, and fallback behavior; proposes scoped changes."
+config_file = "./agents/ai_product.toml"

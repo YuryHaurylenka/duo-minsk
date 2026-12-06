@@ -4,17 +4,39 @@ _Last reviewed: 6 December 2026_
 
 This is the plain-language handover for the current DUO work. It separates what exists in the repository from what has actually been verified. A feature is not considered finished merely because its screen or endpoint exists.
 
+## Latest agent delivery and Preview verification — 6 December 2026
+
+- Published PR #75 is updated to SHA 85a40f6; GitHub Actions for that exact SHA: Backend tests PASS, Frontend production build PASS, Browser smoke PASS (3/3).
+- Vercel Preview is READY. Direct HTTP smoke returned 200 for the home page, 13 documented routes, and all 7 current JS/CSS references.
+- The Vercel build packaging failure (ENOENT) was fixed with VERCEL=1 asset preservation; local cleanup and fail-closed allowlist behavior remain covered.
+- E2E portability fix now derives the allowed app origin and asset monitoring origin from Playwright baseURL; the hardcoded localhost restriction is removed.
+- The previously reported /match active-sidebar failure was not reproducible: the direct-route/reload test passed 3 consecutive runs, and the complete Preview suite passed 41/41 with one worker. No application navigation code change was needed.
+- The Preview suite was run against the Vercel Preview URL with browser mocks; this is not a replacement for hosted Supabase two-account/auth tests.
+- One old unreferenced hashed bundle still returns HTTP 200 on Preview. It is not referenced by the current HTML, but safe artifact cleanup remains open.
+- No merge, Production deployment, Primary DB write/migration, or secret change occurred.
+- An enabled daily ChatGPT automation named DUO Engineering Team exists (next scheduled run: 7 December 2026, approximately 08:00 Europe/Berlin). Its last_run_time is empty, so no completed run is yet evidenced. This is daily scheduling, not 24/7 worker execution.
+
+Detailed owner-facing report: [расширенный отчёт по работе агентов](agent-runs/20261206-agent-work-report-expanded-ru.md).
+
 ## Repository and verification state — 6 December 2026
 
-- Current checkout: branch agents/p0-route-reliability, PR #75 Draft currently points to 05c665ffec1f7e84ad616054bc6010e96c96014b. Local Vercel compatibility fix is committed as 3da9299; this commit is one commit ahead of the PR branch and awaits push.
-- GitHub Actions for PR #75 at 05c665f: all three jobs passed — Backend tests including RLS on ephemeral PostgreSQL, Frontend build/unit/dependency audit, and Browser smoke. These checks do not cover the later uncommitted Vercel fix.
-- Vercel Preview for 05c665f failed with ENOENT for public/assets/charts-BTtt3e2B.js. Root cause: prebuild cleanup deleted a tracked hashed asset before Vercel finished packaging its source snapshot. The VERCEL=1 preserve fix is committed locally as 3da9299; push and a fresh Preview for this SHA are still required.
+- Current checkout: branch `agents/p0-route-reliability`, based on PR #75. The last published PR head before this local batch is `85a40f6`; this batch contains E2E portability and the local orchestrator MVP and is pending commit/push.
+- GitHub Actions on published SHA `85a40f6`: all three jobs passed — Backend tests including RLS on ephemeral PostgreSQL, Frontend production build, and Browser smoke.
+- Vercel Preview for `85a40f6`: READY; the Vercel packaging regression was addressed by preserving the source snapshot when `VERCEL=1` is set.
 - Current local verification of the Vercel fix: frontend unit 28 passed; normal Vite build PASS (7 references, 0 unreferenced); VERCEL=1 build simulation preserved a test legacy asset (7 references, 8 files, 1 unreferenced); subsequent local build removed the dummy asset (7 files, 0 unreferenced); Playwright 41 passed; git diff --check PASS. Backend pytest remains 172 passed from the preceding unchanged backend code.
-- Security review of the Vercel preservation path: PASS. QA final review: code-level PASS; hosted Preview acceptance pending.
-- The verifier labels old validated bundles as unreferenced; it does not claim they return HTTP 404. Old bundles may remain in Vercel artifact until a separate packaging strategy is verified.
-- No Primary DB writes/migrations, secret changes, production settings, merge, or deployment were performed. PR #75 remains Draft; commit 3da9299 has not yet been pushed.
+- Security review of the Vercel preservation path: PASS. QA final review: code-level PASS; the published Preview is now READY and the current full Preview Playwright suite is 41/41 PASS.
+- The verifier labels old validated bundles as unreferenced; it does not claim they return HTTP 404. Old bundles may remain in the hosted artifact until a separate packaging strategy is verified.
+- PR #75 remains Draft. This local batch is not yet committed/pushed; no Primary DB writes/migrations, secret changes, Production settings, merge, or deployment occurred.
 
-## Latest P0 implementation — 6 December 2026
+## Local agent orchestrator MVP — 6 December 2026
+
+- Added `ops/agent-orchestrator/`: a dependency-free Python control plane with SQLite queue, event journal, approval gate, role profiles, single worker, and dashboard.
+- Server is running on the Mac at `http://127.0.0.1:8766`; the live worker PID is shown in the dashboard. Both are local processes and stop when the Mac/processes stop.
+- Codex CLI is available and authenticated through the installed VS Code extension; the orchestrator invokes that binary explicitly and pins `gpt-6-luna` (the ChatGPT Free/Go Codex model) instead of inheriting the stale unsupported global model setting. The queue is paused by default and each task requires owner approval.
+- Each approved task gets an isolated git worktree and a bounded `codex exec` run. The server rejects non-loopback bind addresses; the worker is singleton-locked, marks orphaned tasks failed on restart, and kills the full process group on timeout. No automatic commit, push, PR, merge, Production deploy, or Primary DB access. Security review and re-review: [initial findings](agent-runs/20261206-orchestrator-security-review.md) and [follow-up PASS](agent-runs/20261206-orchestrator-security-rereview.md).
+- Thirteen orchestrator unit tests pass. This is a local MVP, not 24/7 cloud execution; cloud persistence, managed queue/database, deployment, TLS, monitoring, budget limits, and worker supervision remain future work.
+
+## Previous P0 implementation — 6 December 2026 (historical context)
 
 - Backend agent fixed P0.2: PlanUpdate.expected_updated_at now rejects timezone-naive timestamps with HTTP 422 before database access; valid timezone-aware optimistic concurrency remains unchanged.
 - Frontend agent fixed P0.4: catalog and account-data Retry actions rerun only the failed load effects without window.location.reload().
@@ -22,14 +44,14 @@ This is the plain-language handover for the current DUO work. It separates what 
 - Security review: PASS. QA final review: PASS for requested retry scenarios. P1 follow-ups remain for logout/session switch during in-flight retry, guest activity migration side effects, and city changes/concurrent retries.
 - Local verification after both changes: backend 172 passed, frontend unit 24 passed, build passed, Playwright 41 passed, git diff --check passed. Backend tests used a placeholder local DB URL; no Primary DB was accessed.
 - Both implementation agents completed their Codex turns; the original runner did not preserve their OS exit codes. Independent Security/QA review processes completed and their evidence is recorded in the P0 run report.
-- P0 code changes are published in Draft PR #75; GitHub Actions passed on head 05c665f, but its Vercel Preview failed ENOENT. The Vercel compatibility fix is still local and awaits a new PR head/Preview. See [P0 implementation report](agent-runs/20261206-p0-code-implementation-report-ru.md) and [Vercel Preview build-fix report](agent-runs/20261206-vercel-preview-build-fix-ru.md).
+- At that earlier checkpoint, P0 code changes were published on PR #75 head 05c665f and the Vercel Preview failed with ENOENT. This was subsequently fixed and published as part of SHA `85a40f6`; see the latest verification section above and [Vercel Preview build-fix report](agent-runs/20261206-vercel-preview-build-fix-ru.md).
 
-## Latest agent worktree — 6 December 2026
+## Earlier agent worktree audit — 6 December 2026 (historical context)
 
 - Five specialist roles (Architect, Backend, Security, QA, AI/Product) completed separate Codex CLI audits with exit code 0. Two task-scoped implementer processes completed with exit code 0. Seven Security/QA review processes completed; final Security sign-off and QA evidence recheck both passed. Detailed run evidence is in [отчёт команды агентов](agent-runs/20261206-agent-work-report-ru.md).
 - The six-role registry now includes Frontend; Frontend was added after the platform audit, so the build-cleanup process is recorded as a task-scoped implementation rather than falsely attributed to that newly registered profile.
 - The local dashboard at `http://127.0.0.1:8765` now reads actual local Git state, event logs, and the public GitHub API (PRs, branches, commits and Actions runs). It is local-only and not a 24/7 service.
-- The current working tree is not committed/pushed. There is no PR, branch CI, Preview, merge, or deployment for these changes. The GitHub CI trigger now includes PRs to non-main branches, but this change itself still needs a PR and CI evidence.
+- That earlier audit batch was not committed/pushed at the time. The later P0 reliability work was delivered through Draft PR #75; current local uncommitted work is summarized in the latest verification section above.
 
 ## 1. What DUO is
 
@@ -156,3 +178,5 @@ This is a separate project and must not distract from DUO's P0 release blockers.
 Полный разбор того, что было сделано, локальных проверок, ограничений доставки в GitHub и следующих задач по ТЗ: [agent-runs/20261206-agent-work-report-ru.md](agent-runs/20261206-agent-work-report-ru.md). Машиночитаемый manifest: [agent-runs/20261206-agent-work-report-ru.json](agent-runs/20261206-agent-work-report-ru.json).
 
 Ключевой статус: локальная реализация и документация изменены; новый commit/push/PR/CI/merge/deploy для текущей итерации отсутствуют. Security замечание по очистке `public/assets/` закрыто fail-closed allowlist-проверкой и regression tests; QA замечание об устаревшем CI secret устранено в backlog. Остаются Preview-проверка 404 старых asset URL и hosted Supabase Auth/two-account проверки.
+
+[executed on device: MacBook-Air-Urij.local (2a242882-f416-437f-8140-4f0d167a2840)]
